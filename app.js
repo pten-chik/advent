@@ -506,6 +506,18 @@
   document.getElementById("modal-close").onclick = closeModal;
   modalBackdrop.onclick = (e) => { if (e.target === modalBackdrop) closeModal(); };
 
+  // Fullscreen photo lightbox
+  const lightbox = document.getElementById("lightbox");
+  const lightboxImg = document.getElementById("lightbox-img");
+  lightbox.onclick = () => { lightbox.hidden = true; lightboxImg.src = ""; };
+  modalBody.addEventListener("click", (e) => {
+    const img = e.target.closest(".gift-photo");
+    if (img && img.src) {
+      lightboxImg.src = img.src;
+      lightbox.hidden = false;
+    }
+  });
+
   if (fromAdmin) {
     document.getElementById("preview-bar").hidden = false;
     document.getElementById("btn-back-admin").onclick = () => {
@@ -551,7 +563,8 @@
         btn.className = `cell ${v.cls}`;
         btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status" data-cd="${c.position}">${st}</span>`;
         btn.onclick = async () => {
-          if (!unlocked) {
+          const isNowUnlocked = adv.demo_mode || nowMs() >= c.open_ts_ms;
+          if (!isNowUnlocked) {
             btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
             showToast(`Откроется через ${fmt(c.open_ts_ms - nowMs())}`);
             return;
@@ -606,7 +619,7 @@
         const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><h2>Подарок сохранён</h2>
           <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
-          <div class="actions"><button class="btn btn-gold" id="b-ok">Готово</button></div>`;
+          <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "bonus_won") {
         const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
@@ -614,7 +627,7 @@
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот</div><h2>Ты угадала</h2><p>Оба подарка твои.</p>
           <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
           <div class="gift-box bonus">${bPhoto}<div class="gift-box-title">${esc(c.bonus_gift.title)}</div><p class="gift-box-desc">${esc(c.bonus_gift.description)}</p></div>
-          <div class="actions"><button class="btn btn-gold" id="b-ok">Забрать оба</button></div>`;
+          <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "burned") {
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><h2>Оба подарка сгорели</h2>
@@ -682,7 +695,8 @@
       btn.className = `cell ${v.cls}`;
       btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status" data-cd="${c.id}">${st}</span>`;
       btn.onclick = () => {
-        if (!unlocked) { btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake"); showToast(`Откроется ${c.displayDate}`); return; }
+        const isNowUnlocked = isUnl(c);
+        if (!isNowUnlocked) { btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake"); showToast(`Откроется ${c.displayDate}`); return; }
         if (cs.status === "unopened") { cs.status = "opened"; saveState(); renderLocalGrid(); launchConfetti(45); }
         renderLocalModal(c); modalBackdrop.hidden = false;
       };
@@ -718,13 +732,13 @@
     } else if (cs.status === "claimed") {
       modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><h2>Подарок сохранён</h2>
         <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
-        <div class="actions"><button class="btn btn-gold" id="b-ok">Готово</button></div>`;
+        <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
       document.getElementById("b-ok").onclick = closeModal;
     } else if (cs.status === "bonus_won") {
       modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот</div><h2>Ты угадала</h2><p>Оба подарка твои.</p>
         <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
         <div class="gift-box bonus"><div class="gift-box-title">${esc(c.bonus.gift.title)}</div><p class="gift-box-desc">${esc(c.bonus.gift.description)}</p></div>
-        <div class="actions"><button class="btn btn-gold" id="b-ok">Забрать оба</button></div>`;
+        <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
       document.getElementById("b-ok").onclick = closeModal;
     } else if (cs.status === "burned") {
       modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><h2>Оба подарка сгорели</h2>
