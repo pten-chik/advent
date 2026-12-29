@@ -2,6 +2,40 @@
   const API_BASE = "https://138-124-53-60.sslip.io";
   const BOT_USERNAME = "adventosBot";
   const SESSION_KEY = "advent_auth_token_v1";
+
+  // Sync colors dynamically with user's exact Telegram theme (supports custom themes!)
+  function applyTelegramTheme() {
+    try {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (!tg) return;
+      const rootStyle = document.documentElement.style;
+      const tp = tg.themeParams || {};
+      if (tg.colorScheme === "dark" || tg.colorScheme === "light") {
+        document.documentElement.setAttribute("data-theme", tg.colorScheme);
+      }
+      if (tp.secondary_bg_color) rootStyle.setProperty("--tg-bg", tp.secondary_bg_color);
+      else if (tp.bg_color) rootStyle.setProperty("--tg-bg", tp.bg_color);
+      if (tp.bg_color) rootStyle.setProperty("--tg-card", tp.bg_color);
+      if (tp.section_bg_color) rootStyle.setProperty("--tg-card", tp.section_bg_color);
+      if (tp.secondary_bg_color) rootStyle.setProperty("--tg-card-soft", tp.secondary_bg_color);
+      if (tp.text_color) rootStyle.setProperty("--tg-text", tp.text_color);
+      if (tp.hint_color) rootStyle.setProperty("--tg-hint", tp.hint_color);
+      if (tp.button_color) {
+        rootStyle.setProperty("--tg-accent", tp.button_color);
+        rootStyle.setProperty("--tg-accent-tint", `${tp.button_color}22`);
+      }
+      if (tp.button_text_color) rootStyle.setProperty("--tg-accent-text", tp.button_text_color);
+      if (tp.section_separator_color) rootStyle.setProperty("--tg-sep", tp.section_separator_color);
+      if (tp.destructive_text_color) rootStyle.setProperty("--tg-danger", tp.destructive_text_color);
+      if (tg.setHeaderColor && tp.secondary_bg_color) tg.setHeaderColor(tp.secondary_bg_color);
+      if (tg.setBackgroundColor && tp.secondary_bg_color) tg.setBackgroundColor(tp.secondary_bg_color);
+    } catch {}
+  }
+  applyTelegramTheme();
+  try {
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg && tg.onEvent) tg.onEvent("themeChanged", applyTelegramTheme);
+  } catch {}
   const params = new URLSearchParams(window.location.search);
   const viewMode = params.get("view");
   const slugParam = params.get("id");
