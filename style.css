@@ -20,7 +20,7 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  font-family: "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text);
   background: linear-gradient(155deg, #fff2f8 0%, #ffd6e8 44%, #ffc5df 74%, #f4d8ff 100%);
   overflow-x: hidden;
@@ -102,7 +102,7 @@ html, body {
 
 h1 {
   margin: 0 0 8px;
-  font-family: "Fredoka", "Nunito", sans-serif;
+  font-family: "Comfortaa", "Manrope", sans-serif;
   font-size: clamp(30px, 7vw, 44px);
   font-weight: 700;
   line-height: 1.08;
@@ -131,7 +131,7 @@ h1 {
 }
 
 .stat span {
-  font-family: "Fredoka", sans-serif;
+  font-family: "Comfortaa", sans-serif;
   font-size: 22px;
   font-weight: 700;
   color: var(--pink-deep);
@@ -190,7 +190,7 @@ h1 {
 }
 
 .cell-day {
-  font-family: "Fredoka", sans-serif;
+  font-family: "Comfortaa", sans-serif;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -202,7 +202,7 @@ h1 {
 }
 
 .cell-mark {
-  font-family: "Fredoka", sans-serif;
+  font-family: "Comfortaa", sans-serif;
   font-size: clamp(22px, 5.5vw, 30px);
   font-weight: 700;
   line-height: 1;
@@ -342,7 +342,7 @@ label.lbl {
   border-radius: 15px;
   border: none;
   text-decoration: none;
-  font-family: "Fredoka", "Nunito", sans-serif;
+  font-family: "Comfortaa", "Manrope", sans-serif;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -404,7 +404,7 @@ label.lbl {
 
 .modal-eyebrow {
   display: inline-block;
-  font-family: "Fredoka", sans-serif;
+  font-family: "Comfortaa", sans-serif;
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -499,7 +499,7 @@ label.lbl {
   background: rgba(255, 255, 255, 0.85);
 }
 .cell-add .plus {
-  font-family: "Fredoka", sans-serif;
+  font-family: "Comfortaa", sans-serif;
   font-size: 36px;
   line-height: 1;
   font-weight: 600;

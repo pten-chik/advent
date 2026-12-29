@@ -578,9 +578,12 @@
         };
         gridEl.appendChild(btn);
       }
-      document.getElementById("stat-won").textContent = won;
-      document.getElementById("stat-bonus").textContent = bonus;
-      document.getElementById("stat-burned").textContent = burned;
+      const elW = document.getElementById("stat-won");
+      const elB = document.getElementById("stat-bonus");
+      const elR = document.getElementById("stat-burned");
+      if (elW) elW.textContent = won;
+      if (elB) elB.textContent = bonus;
+      if (elR) elR.textContent = burned;
     }
 
     function renderRemoteModal(c, fb = "") {
@@ -702,9 +705,12 @@
       };
       gridEl.appendChild(btn);
     }
-    document.getElementById("stat-won").textContent = won;
-    document.getElementById("stat-bonus").textContent = bonus;
-    document.getElementById("stat-burned").textContent = burned;
+    const elW2 = document.getElementById("stat-won");
+    const elB2 = document.getElementById("stat-bonus");
+    const elR2 = document.getElementById("stat-burned");
+    if (elW2) elW2.textContent = won;
+    if (elB2) elB2.textContent = bonus;
+    if (elR2) elR2.textContent = burned;
   }
 
   function renderLocalModal(c, fb = "") {
