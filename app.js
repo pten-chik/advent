@@ -229,12 +229,14 @@
             main_emoji: "",
             main_title: c.main_title || "",
             main_desc: c.main_desc || "",
+            main_photo: c.main_photo || "",
             bonus_question: c.bonus_question || "",
             bonus_hint: c.bonus_hint || "",
             bonus_answers: c.bonus_answers || [],
             bonus_emoji: "",
             bonus_title: c.bonus_title || "",
             bonus_desc: c.bonus_desc || "",
+            bonus_photo: c.bonus_photo || "",
           })),
         };
         const sr = await apiFetch(`/api/my/advents/${slug}`, {
@@ -305,6 +307,15 @@
             <input id="e-mt" class="input" value="${esc(c.main_title)}" placeholder="Например: Кофе и круассан" />
             <label class="lbl">Описание</label>
             <textarea id="e-md" class="textarea" placeholder="Пара слов о подарке">${esc(c.main_desc)}</textarea>
+            <label class="lbl">Фото подарка (необязательно)</label>
+            <div class="upload-row">
+              <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+                Загрузить фото
+                <input id="e-mfile" type="file" accept="image/*" hidden />
+              </label>
+              <button id="e-mclear" type="button" class="btn btn-danger btn-sm" ${c.main_photo ? "" : "hidden"}>Убрать</button>
+            </div>
+            <img id="e-mprev" class="upload-preview" src="${c.main_photo ? `${API_BASE}${c.main_photo}` : ""}" ${c.main_photo ? "" : "hidden"} alt="" />
 
             <label class="toggle-row">
               <input id="e-has-bonus" type="checkbox" ${hasBonus ? "checked" : ""} />
@@ -322,6 +333,15 @@
               <input id="e-bt" class="input" value="${esc(c.bonus_title)}" placeholder="Коробка десертов" />
               <label class="lbl">Описание доп. подарка</label>
               <textarea id="e-bd" class="textarea">${esc(c.bonus_desc)}</textarea>
+              <label class="lbl">Фото доп. подарка (необязательно)</label>
+              <div class="upload-row">
+                <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+                  Загрузить фото
+                  <input id="e-bfile" type="file" accept="image/*" hidden />
+                </label>
+                <button id="e-bclear" type="button" class="btn btn-danger btn-sm" ${c.bonus_photo ? "" : "hidden"}>Убрать</button>
+              </div>
+              <img id="e-bprev" class="upload-preview" src="${c.bonus_photo ? `${API_BASE}${c.bonus_photo}` : ""}" ${c.bonus_photo ? "" : "hidden"} alt="" />
             </div>
 
             <div class="actions" style="margin-top:14px;">
@@ -335,20 +355,48 @@
         const box = document.getElementById("e-bonus-box");
         cb.onchange = () => { box.hidden = !cb.checked; };
 
+        let mainPhoto = c.main_photo || "";
+        let bonusPhoto = c.bonus_photo || "";
+        const wireUpload = (fileId, prevId, clearId, setter) => {
+          const inp = document.getElementById(fileId);
+          const prev = document.getElementById(prevId);
+          const clr = document.getElementById(clearId);
+          inp.onchange = async () => {
+            const f = inp.files && inp.files[0];
+            if (!f) return;
+            const fd = new FormData();
+            fd.append("file", f);
+            showToast("Загружаю фото...");
+            const ur = await apiFetch("/api/upload", { method: "POST", body: fd });
+            if (!ur.ok) { showToast("Не удалось загрузить (макс. 5 МБ)"); return; }
+            const ud = await ur.json();
+            setter(ud.url);
+            prev.src = `${API_BASE}${ud.url}`;
+            prev.hidden = false;
+            clr.hidden = false;
+            showToast("Фото загружено");
+          };
+          clr.onclick = () => { setter(""); prev.hidden = true; prev.src = ""; clr.hidden = true; inp.value = ""; };
+        };
+        wireUpload("e-mfile", "e-mprev", "e-mclear", (u) => { mainPhoto = u; });
+        wireUpload("e-bfile", "e-bprev", "e-bclear", (u) => { bonusPhoto = u; });
+
         document.getElementById("e-save").onclick = async () => {
           const lv = document.getElementById("e-open").value;
           c.label = document.getElementById("e-label").value.trim() || `День ${idx + 1}`;
           c.open_at = lv ? new Date(lv).toISOString() : c.open_at;
           c.main_title = document.getElementById("e-mt").value.trim();
           c.main_desc = document.getElementById("e-md").value.trim();
+          c.main_photo = mainPhoto;
           if (cb.checked) {
             c.bonus_question = document.getElementById("e-bq").value.trim();
             c.bonus_hint = document.getElementById("e-bh").value.trim();
             c.bonus_answers = document.getElementById("e-ba").value.split(",").map((s) => s.trim()).filter(Boolean);
             c.bonus_title = document.getElementById("e-bt").value.trim();
             c.bonus_desc = document.getElementById("e-bd").value.trim();
+            c.bonus_photo = bonusPhoto;
           } else {
-            c.bonus_question = ""; c.bonus_hint = ""; c.bonus_answers = []; c.bonus_title = ""; c.bonus_desc = "";
+            c.bonus_question = ""; c.bonus_hint = ""; c.bonus_answers = []; c.bonus_title = ""; c.bonus_desc = ""; c.bonus_photo = "";
           }
           if (await saveAdventToServer()) { closeModal(); drawEditor(); }
         };
@@ -525,10 +573,12 @@
     function renderRemoteModal(c, fb = "") {
       const max = adv.max_attempts;
       if (c.status === "opened") {
-        const hasB = !!(c.has_bonus && c.bonus_meta && c.bonus_meta.question && c.bonus_meta.title);
+        const hasB = !!(c.has_bonus && c.bonus_meta && c.bonus_meta.question);
+        const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто</div>
+          ${mPhoto}
           <h2>${esc(c.main_gift.title)}</h2><p>${esc(c.main_gift.description)}</p>
-          ${hasB ? `<div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus_meta.title)}»</b>.<br/>Но <b>${max} ошибки</b> — и <b>сгорят оба подарка.</b></div>` : ""}
+          ${hasB ? `<div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё один секретный подарок.<br/>Но <b>${max} ошибки</b> — и <b>сгорят оба подарка.</b></div>` : ""}
           <div class="actions">
             ${hasB ? `<button class="btn btn-dodep" id="b-risk">ДОДЕП</button>` : ""}
             <button class="btn btn-gold" id="b-claim">${hasB ? "Забрать безопасно" : "Забрать подарок"}</button>
@@ -553,14 +603,17 @@
         document.getElementById("b-sub").onclick = submit;
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
       } else if (c.status === "claimed") {
+        const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><h2>Подарок сохранён</h2>
-          <div class="gift-box"><div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
+          <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
           <div class="actions"><button class="btn btn-gold" id="b-ok">Готово</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "bonus_won") {
+        const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
+        const bPhoto = c.bonus_gift && c.bonus_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.bonus_gift.photo)}" alt="" />` : "";
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот</div><h2>Ты угадала</h2><p>Оба подарка твои.</p>
-          <div class="gift-box"><div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
-          <div class="gift-box bonus"><div class="gift-box-title">${esc(c.bonus_gift.title)}</div><p class="gift-box-desc">${esc(c.bonus_gift.description)}</p></div>
+          <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
+          <div class="gift-box bonus">${bPhoto}<div class="gift-box-title">${esc(c.bonus_gift.title)}</div><p class="gift-box-desc">${esc(c.bonus_gift.description)}</p></div>
           <div class="actions"><button class="btn btn-gold" id="b-ok">Забрать оба</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "burned") {
