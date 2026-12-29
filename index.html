@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Адвент для тебя</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <main class="container">
+    <header class="hero">
+      <div class="badge" id="demo-badge" hidden>РЕЖИМ ТЕСТА · ВСЕ ЯЧЕЙКИ ОТКРЫТЫ</div>
+      <h1 id="page-title">Адвент для тебя</h1>
+      <p id="page-subtitle" class="subtitle"></p>
+
+      <div class="progress-bar">
+        <div class="stat"><span id="stat-won">0</span><small>получено</small></div>
+        <div class="divider"></div>
+        <div class="stat"><span id="stat-bonus">0</span><small>с бонусом</small></div>
+        <div class="divider"></div>
+        <div class="stat"><span id="stat-burned">0</span><small>сгорело</small></div>
+      </div>
+    </header>
+
+    <section id="grid" class="grid" aria-label="Ячейки адвента"></section>
+
+    <footer class="footer">
+      <p>Нажимай на ячейку, когда подойдёт её время. Рисковать ли за бонус — решаешь только ты.</p>
+    </footer>
+  </main>
+
+  <!-- Modal -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button id="modal-close" class="modal-close" aria-label="Закрыть">✕</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
