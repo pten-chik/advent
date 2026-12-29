@@ -320,6 +320,28 @@
     }
 
     (async () => {
+      // 1. Seamless auto-login inside Telegram Mini App using cryptographically verified initData
+      try {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (tg) {
+          tg.ready();
+          tg.expand();
+          if (tg.initData) {
+            const wr = await apiFetch("/api/auth/webapp", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ init_data: tg.initData }),
+            });
+            if (wr.ok) {
+              const wd = await wr.json();
+              if (wd.session_token) localStorage.setItem(SESSION_KEY, wd.session_token);
+              return renderDashboard(wd.user);
+            }
+          }
+        }
+      } catch {}
+
+      // 2. Fallback: existing session token (regular browser)
       const r = await apiFetch("/api/me");
       const d = await r.json();
       if (d.user) renderDashboard(d.user);
