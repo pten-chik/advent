@@ -22,11 +22,7 @@
   const modalClose = document.getElementById("modal-close");
   const toastEl = document.getElementById("toast");
 
-  document.getElementById("page-title").textContent = cfg.title;
-  document.getElementById("page-subtitle").textContent = cfg.subtitle;
-  if (cfg.DEMO_MODE) {
-    document.getElementById("demo-badge").hidden = false;
-  }
+  // Title/subtitle/demo badge removed for compact view
 
   function loadState() {
     try {
@@ -214,12 +210,12 @@
         <h2 id="modal-title">${cell.mainGift.title}</h2>
         <p>${cell.mainGift.description}</p>
         <div class="risk-card">
-          🎰 <b>Лудка на доп. подарок:</b><br/>
+          🎰 <b>Хочешь доп. подарок? Жми ДОДЕП!</b><br/>
           Ответь на вопрос — заберёшь ещё и <b>«${cell.bonus.gift.title}»</b>.<br/>
           Но если ошибёшься <b>${MAX_ATTEMPTS} раза</b> — <b>сгорят ОБА подарка!</b>
         </div>
         <div class="actions">
-          <button class="btn btn-risk" id="btn-risk">Рискнуть за доп. подарок 🎰</button>
+          <button class="btn btn-dodep" id="btn-risk">ДОДЕП 🎰</button>
           <button class="btn btn-gold" id="btn-claim">Забрать безопасно ✅</button>
         </div>
       `;
@@ -248,7 +244,7 @@
         <input id="answer-input" class="answer-input" type="text" placeholder="Введи ответ..." autocomplete="off" />
         <div class="feedback" id="feedback">${feedback}</div>
         <div class="actions">
-          <button class="btn btn-risk" id="btn-submit">Проверить ответ</button>
+          <button class="btn btn-dodep" id="btn-submit">Крутить / Проверить ответ 🎰</button>
         </div>
       `;
       const input = document.getElementById("answer-input");
@@ -356,35 +352,38 @@
     if (e.target === modalBackdrop) closeModal();
   });
 
-  // --- Soft snow background ---
+  // --- Sparkly hearts & stars background ---
   const snowCanvas = document.getElementById("snow");
   const sCtx = snowCanvas.getContext("2d");
   let flakes = [];
+  const glyphs = ["💖", "✨", "🎀", "🩷", "⭐️"];
   function resizeSnow() {
     snowCanvas.width = window.innerWidth;
     snowCanvas.height = window.innerHeight;
-    flakes = Array.from({ length: 42 }, () => ({
+    flakes = Array.from({ length: 24 }, () => ({
       x: Math.random() * snowCanvas.width,
       y: Math.random() * snowCanvas.height,
-      r: Math.random() * 2.2 + 0.8,
-      s: Math.random() * 0.6 + 0.25,
-      d: Math.random() * 0.5 - 0.25,
+      size: Math.random() * 10 + 12,
+      s: Math.random() * 0.55 + 0.25,
+      d: Math.random() * 0.45 - 0.22,
+      g: glyphs[Math.floor(Math.random() * glyphs.length)],
+      a: Math.random() * 0.35 + 0.22,
     }));
   }
   function drawSnow() {
     sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
-    sCtx.fillStyle = "rgba(255, 240, 235, 0.5)";
     for (const f of flakes) {
-      sCtx.beginPath();
-      sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      sCtx.fill();
+      sCtx.globalAlpha = f.a;
+      sCtx.font = `${f.size}px sans-serif`;
+      sCtx.fillText(f.g, f.x, f.y);
       f.y += f.s;
       f.x += f.d;
-      if (f.y > snowCanvas.height + 5) {
-        f.y = -5;
+      if (f.y > snowCanvas.height + 24) {
+        f.y = -20;
         f.x = Math.random() * snowCanvas.width;
       }
     }
+    sCtx.globalAlpha = 1;
     requestAnimationFrame(drawSnow);
   }
   window.addEventListener("resize", resizeSnow);
@@ -398,7 +397,7 @@
   function launchConfetti(count = 80) {
     confCanvas.width = window.innerWidth;
     confCanvas.height = window.innerHeight;
-    const colors = ["#f6d098", "#ffbe66", "#ff7fa0", "#5be3a4", "#fff7f3"];
+    const colors = ["#ff4fa3", "#ff9bc9", "#c084fc", "#ffe066", "#5eead4", "#ffffff"];
     for (let i = 0; i < count; i++) {
       particles.push({
         x: confCanvas.width / 2,

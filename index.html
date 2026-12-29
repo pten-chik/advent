@@ -3,26 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Адвент для тебя</title>
+  <title>Адвент для тебя 💖</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <div class="blobs" aria-hidden="true">
+    <span class="blob b1"></span>
+    <span class="blob b2"></span>
+    <span class="blob b3"></span>
+  </div>
   <canvas id="snow" aria-hidden="true"></canvas>
   <canvas id="confetti" aria-hidden="true"></canvas>
 
   <main class="container">
     <header class="hero">
-      <div class="badge" id="demo-badge" hidden>РЕЖИМ ТЕСТА · ВСЕ ЯЧЕЙКИ ОТКРЫТЫ</div>
-      <h1 id="page-title">Адвент для тебя</h1>
-      <p id="page-subtitle" class="subtitle"></p>
-
       <div class="progress-bar">
         <div class="stat"><span id="stat-won">0</span><small>получено</small></div>
         <div class="divider"></div>
-        <div class="stat"><span id="stat-bonus">0</span><small>с бонусом</small></div>
+        <div class="stat"><span id="stat-bonus">0</span><small>додеп вин</small></div>
         <div class="divider"></div>
         <div class="stat"><span id="stat-burned">0</span><small>сгорело</small></div>
       </div>
@@ -31,7 +32,7 @@
     <section id="grid" class="grid" aria-label="Ячейки адвента"></section>
 
     <footer class="footer">
-      <p>Нажимай на ячейку, когда подойдёт её время. Рисковать ли за бонус — решаешь только ты.</p>
+      <p>Открывай ячейку в её время. Хочешь ещё один подарок? Жми <b>ДОДЕП</b> 🎰</p>
     </footer>
   </main>
 
