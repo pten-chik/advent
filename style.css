@@ -487,3 +487,38 @@ label.lbl {
 }
 
 .toast[hidden] { display: none; }
+
+.cell-add {
+  background: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 6px 18px rgba(255, 79, 163, 0.08);
+  color: var(--pink-deep);
+  justify-content: center;
+  gap: 6px;
+}
+.cell-add:hover {
+  background: rgba(255, 255, 255, 0.85);
+}
+.cell-add .plus {
+  font-family: "Fredoka", sans-serif;
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 600;
+}
+.modal-left {
+  text-align: left;
+}
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 13.5px;
+  color: var(--text);
+  margin: 12px 0 6px;
+  cursor: pointer;
+}
+.toggle-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--pink);
+}

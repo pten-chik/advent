@@ -209,103 +209,231 @@
       const adv = await r.json();
       const tgInvite = `https://t.me/${BOT_USERNAME}?start=gift_${slug}`;
       const previewUrl = `${cleanBase}?id=${slug}&from=admin`;
-      root.innerHTML = `
-        <div class="row-between" style="margin-bottom:12px;">
-          <button id="btn-back" class="btn btn-ghost btn-sm">Назад</button>
-          <div class="row">
-            <button id="btn-copy" class="btn btn-tg btn-sm">Ссылка TG</button>
-            <a class="btn btn-ghost btn-sm" href="${previewUrl}">Превью</a>
-            <button id="btn-reset" class="btn btn-danger btn-sm">Сброс</button>
-          </div>
-        </div>
-        <div class="panel">
-          <div style="font-family:'Fredoka',sans-serif; font-size:20px; font-weight:700; margin-bottom:8px;">Настройки</div>
-          <label class="lbl">Название</label>
-          <input id="f-title" class="input" value="${esc(adv.title)}" />
-          <label class="lbl">Описание</label>
-          <textarea id="f-sub" class="textarea">${esc(adv.subtitle)}</textarea>
-          <div class="grid-2" style="margin-top:6px;">
-            <div><label class="lbl">Попыток на ДОДЕП</label><input id="f-att" type="number" min="1" max="5" class="input" value="${adv.max_attempts}" /></div>
-            <div style="display:flex;align-items:flex-end;padding-bottom:10px;">
-              <label style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;cursor:pointer;">
-                <input id="f-demo" type="checkbox" ${adv.demo_mode ? "checked" : ""} style="width:18px;height:18px;" />
-                Режим теста (все открыты)
-              </label>
-            </div>
-          </div>
-        </div>
-        <div id="cells-ed">
-          ${adv.cells.map((c) => `
-            <div class="panel" data-pos="${c.position}">
-              <div class="row-between">
-                <div style="font-family:'Fredoka',sans-serif; font-size:18px; font-weight:700;">Ячейка ${c.position}</div>
-                <span class="badge">${esc(c.progress.status)}</span>
-              </div>
-              <div class="grid-2">
-                <div><label class="lbl">Подпись дня</label><input class="input c-label" value="${esc(c.label)}" /></div>
-                <div><label class="lbl">Дата и время открытия</label><input type="datetime-local" class="input c-open" value="${isoToLocal(c.open_at)}" /></div>
-              </div>
-              <label class="lbl">Название подарка</label>
-              <input class="input c-mt" value="${esc(c.main_title)}" />
-              <label class="lbl">Описание подарка</label>
-              <textarea class="textarea c-md">${esc(c.main_desc)}</textarea>
-              <div class="section-sep">Бонус (ДОДЕП)</div>
-              <label class="lbl">Вопрос</label>
-              <input class="input c-bq" value="${esc(c.bonus_question)}" />
-              <div class="grid-2">
-                <div><label class="lbl">Подсказка</label><input class="input c-bh" value="${esc(c.bonus_hint)}" /></div>
-                <div><label class="lbl">Ответы (через запятую)</label><input class="input c-ba" value="${esc((c.bonus_answers || []).join(", "))}" /></div>
-              </div>
-              <label class="lbl">Название бонуса</label>
-              <input class="input c-bt" value="${esc(c.bonus_title)}" />
-              <label class="lbl">Описание бонуса</label>
-              <textarea class="textarea c-bd">${esc(c.bonus_desc)}</textarea>
-            </div>
-          `).join("")}
-        </div>
-        <div class="panel" style="position:sticky; bottom:12px; z-index:20;">
-          <button id="btn-save" class="btn btn-dodep">Сохранить изменения</button>
-        </div>
-      `;
-      document.getElementById("btn-back").onclick = () => renderDashboard(user);
-      document.getElementById("btn-copy").onclick = () => { navigator.clipboard.writeText(tgInvite); showToast("TG-ссылка скопирована"); };
-      document.getElementById("btn-reset").onclick = async () => {
-        if (!confirm("Сбросить весь прогресс?")) return;
-        await apiFetch(`/api/my/advents/${slug}/reset`, { method: "POST" });
-        showToast("Прогресс сброшен");
-        renderEditor(user, slug);
-      };
-      document.getElementById("btn-save").onclick = async () => {
-        const cells = Array.from(root.querySelectorAll("#cells-ed [data-pos]")).map((el) => {
-          const lv = el.querySelector(".c-open").value;
-          return {
-            position: Number(el.dataset.pos),
-            label: el.querySelector(".c-label").value.trim() || `День ${el.dataset.pos}`,
-            open_at: lv ? new Date(lv).toISOString() : new Date().toISOString(),
-            main_emoji: "",
-            main_title: el.querySelector(".c-mt").value.trim(),
-            main_desc: el.querySelector(".c-md").value.trim(),
-            bonus_question: el.querySelector(".c-bq").value.trim(),
-            bonus_hint: el.querySelector(".c-bh").value.trim(),
-            bonus_answers: el.querySelector(".c-ba").value.split(",").map((s) => s.trim()).filter(Boolean),
-            bonus_emoji: "",
-            bonus_title: el.querySelector(".c-bt").value.trim(),
-            bonus_desc: el.querySelector(".c-bd").value.trim(),
-          };
-        });
+
+      const modalBackdrop = document.getElementById("modal-backdrop");
+      const modalBody = document.getElementById("modal-body");
+      const closeModal = () => { modalBackdrop.hidden = true; };
+      document.getElementById("modal-close").onclick = closeModal;
+      modalBackdrop.onclick = (e) => { if (e.target === modalBackdrop) closeModal(); };
+
+      async function saveAdventToServer(silent = false) {
         const payload = {
-          title: document.getElementById("f-title").value.trim() || "Адвент",
-          subtitle: document.getElementById("f-sub").value.trim(),
-          max_attempts: Number(document.getElementById("f-att").value) || 3,
-          demo_mode: document.getElementById("f-demo").checked,
-          cells,
+          title: adv.title || "Адвент",
+          subtitle: adv.subtitle || "",
+          max_attempts: Number(adv.max_attempts) || 3,
+          demo_mode: !!adv.demo_mode,
+          cells: adv.cells.map((c, idx) => ({
+            position: idx + 1,
+            label: c.label || `День ${idx + 1}`,
+            open_at: c.open_at,
+            main_emoji: "",
+            main_title: c.main_title || "",
+            main_desc: c.main_desc || "",
+            bonus_question: c.bonus_question || "",
+            bonus_hint: c.bonus_hint || "",
+            bonus_answers: c.bonus_answers || [],
+            bonus_emoji: "",
+            bonus_title: c.bonus_title || "",
+            bonus_desc: c.bonus_desc || "",
+          })),
         };
         const sr = await apiFetch(`/api/my/advents/${slug}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
         });
-        if (sr.ok) showToast("Сохранено");
-        else showToast("Ошибка сохранения");
-      };
+        if (sr.ok) {
+          if (!silent) showToast("Сохранено");
+          return true;
+        }
+        showToast("Ошибка сохранения");
+        return false;
+      }
+
+      function shortDate(iso) {
+        const d = new Date(iso);
+        if (isNaN(d)) return "дата";
+        const p = (n) => String(n).padStart(2, "0");
+        return `${p(d.getDate())}.${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+      }
+
+      function openSettingsModal() {
+        modalBody.innerHTML = `
+          <div class="modal-left">
+            <div style="text-align:center;"><div class="modal-eyebrow">Настройки адвента</div></div>
+            <label class="lbl">Название</label>
+            <input id="s-title" class="input" value="${esc(adv.title)}" />
+            <label class="lbl">Описание</label>
+            <textarea id="s-sub" class="textarea">${esc(adv.subtitle)}</textarea>
+            <label class="lbl">Попыток на ДОДЕП</label>
+            <input id="s-att" type="number" min="1" max="5" class="input" value="${adv.max_attempts}" />
+            <label class="toggle-row">
+              <input id="s-demo" type="checkbox" ${adv.demo_mode ? "checked" : ""} />
+              Режим теста (все ячейки открыты)
+            </label>
+            <div class="actions" style="margin-top:14px;">
+              <button id="s-save" class="btn btn-dodep">Сохранить</button>
+              <button id="s-reset" class="btn btn-danger">Сбросить прогресс</button>
+            </div>
+          </div>
+        `;
+        modalBackdrop.hidden = false;
+        document.getElementById("s-save").onclick = async () => {
+          adv.title = document.getElementById("s-title").value.trim() || "Адвент";
+          adv.subtitle = document.getElementById("s-sub").value.trim();
+          adv.max_attempts = Number(document.getElementById("s-att").value) || 3;
+          adv.demo_mode = document.getElementById("s-demo").checked;
+          if (await saveAdventToServer()) { closeModal(); drawEditor(); }
+        };
+        document.getElementById("s-reset").onclick = async () => {
+          if (!confirm("Сбросить весь прогресс?")) return;
+          await apiFetch(`/api/my/advents/${slug}/reset`, { method: "POST" });
+          showToast("Прогресс сброшен");
+          closeModal();
+        };
+      }
+
+      function openCellModal(idx) {
+        const c = adv.cells[idx];
+        const hasBonus = !!((c.bonus_question || "").trim() || (c.bonus_title || "").trim());
+        modalBody.innerHTML = `
+          <div class="modal-left">
+            <div style="text-align:center;"><div class="modal-eyebrow">Ячейка ${idx + 1}</div></div>
+            <div class="grid-2">
+              <div><label class="lbl">Подпись</label><input id="e-label" class="input" value="${esc(c.label)}" /></div>
+              <div><label class="lbl">Когда откроется</label><input id="e-open" type="datetime-local" class="input" value="${isoToLocal(c.open_at)}" /></div>
+            </div>
+            <label class="lbl">Подарок</label>
+            <input id="e-mt" class="input" value="${esc(c.main_title)}" placeholder="Например: Кофе и круассан" />
+            <label class="lbl">Описание</label>
+            <textarea id="e-md" class="textarea" placeholder="Пара слов о подарке">${esc(c.main_desc)}</textarea>
+
+            <label class="toggle-row">
+              <input id="e-has-bonus" type="checkbox" ${hasBonus ? "checked" : ""} />
+              Добавить ДОДЕП (бонус за вопрос)
+            </label>
+
+            <div id="e-bonus-box" ${hasBonus ? "" : "hidden"}>
+              <label class="lbl">Вопрос</label>
+              <input id="e-bq" class="input" value="${esc(c.bonus_question)}" placeholder="Где мы впервые гуляли?" />
+              <div class="grid-2">
+                <div><label class="lbl">Подсказка</label><input id="e-bh" class="input" value="${esc(c.bonus_hint)}" /></div>
+                <div><label class="lbl">Ответы (через запятую)</label><input id="e-ba" class="input" value="${esc((c.bonus_answers || []).join(", "))}" /></div>
+              </div>
+              <label class="lbl">Доп. подарок</label>
+              <input id="e-bt" class="input" value="${esc(c.bonus_title)}" placeholder="Коробка десертов" />
+              <label class="lbl">Описание доп. подарка</label>
+              <textarea id="e-bd" class="textarea">${esc(c.bonus_desc)}</textarea>
+            </div>
+
+            <div class="actions" style="margin-top:14px;">
+              <button id="e-save" class="btn btn-dodep">Сохранить ячейку</button>
+              ${adv.cells.length > 1 ? `<button id="e-del" class="btn btn-danger">Удалить ячейку</button>` : ""}
+            </div>
+          </div>
+        `;
+        modalBackdrop.hidden = false;
+        const cb = document.getElementById("e-has-bonus");
+        const box = document.getElementById("e-bonus-box");
+        cb.onchange = () => { box.hidden = !cb.checked; };
+
+        document.getElementById("e-save").onclick = async () => {
+          const lv = document.getElementById("e-open").value;
+          c.label = document.getElementById("e-label").value.trim() || `День ${idx + 1}`;
+          c.open_at = lv ? new Date(lv).toISOString() : c.open_at;
+          c.main_title = document.getElementById("e-mt").value.trim();
+          c.main_desc = document.getElementById("e-md").value.trim();
+          if (cb.checked) {
+            c.bonus_question = document.getElementById("e-bq").value.trim();
+            c.bonus_hint = document.getElementById("e-bh").value.trim();
+            c.bonus_answers = document.getElementById("e-ba").value.split(",").map((s) => s.trim()).filter(Boolean);
+            c.bonus_title = document.getElementById("e-bt").value.trim();
+            c.bonus_desc = document.getElementById("e-bd").value.trim();
+          } else {
+            c.bonus_question = ""; c.bonus_hint = ""; c.bonus_answers = []; c.bonus_title = ""; c.bonus_desc = "";
+          }
+          if (await saveAdventToServer()) { closeModal(); drawEditor(); }
+        };
+
+        const delBtn = document.getElementById("e-del");
+        if (delBtn) {
+          delBtn.onclick = async () => {
+            if (!confirm("Удалить эту ячейку?")) return;
+            adv.cells.splice(idx, 1);
+            if (await saveAdventToServer()) { closeModal(); drawEditor(); }
+          };
+        }
+      }
+
+      function drawEditor() {
+        root.innerHTML = `
+          <div class="row-between" style="margin-bottom:16px;">
+            <button id="btn-back" class="btn btn-ghost btn-sm">Назад</button>
+            <div class="row">
+              <button id="btn-settings" class="btn btn-ghost btn-sm">Настройки</button>
+              <a class="btn btn-ghost btn-sm" href="${previewUrl}">Превью</a>
+              <button id="btn-copy" class="btn btn-tg btn-sm">Подарить</button>
+            </div>
+          </div>
+          <div style="text-align:center; margin-bottom:18px;">
+            <div style="font-family:'Fredoka',sans-serif; font-size:24px; font-weight:700; color:var(--text);">${esc(adv.title)}</div>
+            <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">Нажми на ячейку, чтобы изменить подарок</div>
+          </div>
+          <section class="grid" id="ed-grid"></section>
+        `;
+        document.getElementById("btn-back").onclick = () => renderDashboard(user);
+        document.getElementById("btn-settings").onclick = openSettingsModal;
+        document.getElementById("btn-copy").onclick = () => {
+          navigator.clipboard.writeText(tgInvite);
+          showToast("TG-ссылка скопирована");
+        };
+
+        const eg = document.getElementById("ed-grid");
+        adv.cells.forEach((c, idx) => {
+          const hasB = !!((c.bonus_question || "").trim() && (c.bonus_title || "").trim());
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `cell ${hasB ? "bonus-won" : "ready"}`;
+          b.innerHTML = `
+            <span class="cell-day">${esc(c.label)}</span>
+            <span class="cell-mark">${idx + 1}</span>
+            <span class="cell-status">${shortDate(c.open_at)}</span>
+          `;
+          b.onclick = () => openCellModal(idx);
+          eg.appendChild(b);
+        });
+
+        if (adv.cells.length < 31) {
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "cell cell-add";
+          addBtn.innerHTML = `<span class="plus">+</span><span class="cell-status">Добавить</span>`;
+          addBtn.onclick = async () => {
+            const last = adv.cells[adv.cells.length - 1];
+            const nextDt = last ? new Date(new Date(last.open_at).getTime() + 86400000) : new Date(Date.now() + 86400000);
+            const n = adv.cells.length + 1;
+            adv.cells.push({
+              position: n,
+              label: `День ${n}`,
+              open_at: nextDt.toISOString(),
+              main_emoji: "",
+              main_title: "Новый подарок",
+              main_desc: "",
+              bonus_question: "",
+              bonus_hint: "",
+              bonus_answers: [],
+              bonus_emoji: "",
+              bonus_title: "",
+              bonus_desc: "",
+            });
+            if (await saveAdventToServer(true)) {
+              drawEditor();
+              openCellModal(n - 1);
+            }
+          };
+          eg.appendChild(addBtn);
+        }
+      }
+
+      drawEditor();
     }
 
     (async () => {
@@ -397,11 +525,16 @@
     function renderRemoteModal(c, fb = "") {
       const max = adv.max_attempts;
       if (c.status === "opened") {
+        const hasB = !!(c.has_bonus && c.bonus_meta && c.bonus_meta.question && c.bonus_meta.title);
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто</div>
           <h2>${esc(c.main_gift.title)}</h2><p>${esc(c.main_gift.description)}</p>
-          <div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus_meta.title)}»</b>.<br/>Но <b>${max} ошибки</b> — и <b>сгорят оба подарка.</b></div>
-          <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП</button><button class="btn btn-gold" id="b-claim">Забрать безопасно</button></div>`;
-        document.getElementById("b-risk").onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/risk`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); renderRemoteModal(c); };
+          ${hasB ? `<div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus_meta.title)}»</b>.<br/>Но <b>${max} ошибки</b> — и <b>сгорят оба подарка.</b></div>` : ""}
+          <div class="actions">
+            ${hasB ? `<button class="btn btn-dodep" id="b-risk">ДОДЕП</button>` : ""}
+            <button class="btn btn-gold" id="b-claim">${hasB ? "Забрать безопасно" : "Забрать подарок"}</button>
+          </div>`;
+        const bRisk = document.getElementById("b-risk");
+        if (bRisk) bRisk.onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/risk`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); renderRemoteModal(c); };
         document.getElementById("b-claim").onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/claim`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); launchConfetti(60); renderRemoteModal(c); };
       } else if (c.status === "risking") {
         modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · ДОДЕП</div>${livesHtml(c.attempts_used, max)}
