@@ -1,5 +1,6 @@
 (() => {
   const API_BASE = "https://138-124-53-60.sslip.io";
+  const BOT_USERNAME = "adventosBot";
   const SESSION_KEY = "advent_auth_token_v1";
   const params = new URLSearchParams(window.location.search);
   const viewMode = params.get("view");
@@ -180,6 +181,7 @@
         return;
       }
       list.innerHTML = data.advents.map((a) => {
+        const tgInvite = `https://t.me/${BOT_USERNAME}?start=gift_${a.slug}`;
         const share = `${cleanBase}?id=${a.slug}`;
         return `
           <div class="panel">
@@ -193,8 +195,8 @@
               </div>
               <div class="row">
                 <button class="btn btn-dodep btn-sm" data-edit="${a.slug}">✏️ Править</button>
-                <a class="btn btn-ghost btn-sm" href="${share}" target="_blank">Открыть</a>
-                <button class="btn btn-gold btn-sm" data-copy="${share}">📋 Ссылка</button>
+                <a class="btn btn-ghost btn-sm" href="${share}" target="_blank">Превью</a>
+                <button class="btn btn-tg btn-sm" data-copy="${tgInvite}">💌 Подарить (TG)</button>
                 <button class="btn btn-danger btn-sm" data-del="${a.slug}">🗑</button>
               </div>
             </div>
@@ -215,13 +217,14 @@
       const r = await apiFetch(`/api/my/advents/${slug}`);
       if (!r.ok) return renderDashboard(user);
       const adv = await r.json();
+      const tgInvite = `https://t.me/${BOT_USERNAME}?start=gift_${slug}`;
       const share = `${cleanBase}?id=${slug}`;
       root.innerHTML = `
         <div class="row-between" style="margin-bottom:12px;">
           <button id="btn-back" class="btn btn-ghost btn-sm">← Назад</button>
           <div class="row">
-            <button id="btn-copy" class="btn btn-gold btn-sm">📋 Ссылка</button>
-            <a class="btn btn-ghost btn-sm" href="${share}" target="_blank">Открыть</a>
+            <button id="btn-copy" class="btn btn-tg btn-sm">💌 Ссылка для девушки (TG)</button>
+            <a class="btn btn-ghost btn-sm" href="${share}" target="_blank">Превью</a>
             <button id="btn-reset" class="btn btn-danger btn-sm">↺ Сброс</button>
           </div>
         </div>
@@ -279,7 +282,7 @@
         </div>
       `;
       document.getElementById("btn-back").onclick = () => renderDashboard(user);
-      document.getElementById("btn-copy").onclick = () => { navigator.clipboard.writeText(share); showToast("Ссылка скопирована! 💕"); };
+      document.getElementById("btn-copy").onclick = () => { navigator.clipboard.writeText(tgInvite); showToast("TG-ссылка скопирована! Кидай её девушке 💕"); };
       document.getElementById("btn-reset").onclick = async () => {
         if (!confirm("Сбросить весь прогресс?")) return;
         await apiFetch(`/api/my/advents/${slug}/reset`, { method: "POST" });
@@ -462,7 +465,25 @@
     }
 
     (async () => {
+      // Auto-auth inside Telegram Mini App so private recipient lock works seamlessly
+      try {
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (tg && tg.initData) {
+          tg.ready(); tg.expand();
+          const wr = await apiFetch("/api/auth/webapp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ init_data: tg.initData }),
+          });
+          if (wr.ok) {
+            const wd = await wr.json();
+            if (wd.session_token) localStorage.setItem(SESSION_KEY, wd.session_token);
+          }
+        }
+      } catch {}
+
       const r = await apiFetch(`/api/advent/${slugParam}`);
+      if (r.status === 403) { gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;font-weight:700;">🔒 Этот адвент приватный — открой его через @${BOT_USERNAME}</div>`; return; }
       if (!r.ok) { gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;font-weight:700;">Адвент не найден</div>`; return; }
       adv = await r.json();
       timeOffset = adv.server_time_ms - Date.now();
