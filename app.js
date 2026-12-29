@@ -79,37 +79,8 @@
     return null;
   }
 
-  // --- Confetti (geometric shapes, no emojis) ---
-  const confCanvas = document.getElementById("confetti");
-  const cCtx = confCanvas.getContext("2d");
-  let particles = [];
-  function launchConfetti(count = 80) {
-    confCanvas.width = window.innerWidth;
-    confCanvas.height = window.innerHeight;
-    const colors = ["#ff4fa3", "#ff9bc9", "#c084fc", "#ffe066", "#5eead4", "#ffffff"];
-    for (let i = 0; i < count; i++) {
-      particles.push({
-        x: confCanvas.width / 2, y: confCanvas.height * 0.45,
-        vx: (Math.random() - 0.5) * 12, vy: Math.random() * -11 - 4,
-        g: 0.28, size: Math.random() * 6 + 4,
-        color: colors[i % colors.length], life: 1,
-      });
-    }
-    if (!launchConfetti._running) { launchConfetti._running = true; requestAnimationFrame(stepConfetti); }
-  }
-  function stepConfetti() {
-    cCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
-    particles = particles.filter((p) => p.life > 0.02);
-    for (const p of particles) {
-      p.vy += p.g; p.x += p.vx; p.y += p.vy; p.life -= 0.015;
-      cCtx.globalAlpha = Math.max(0, p.life);
-      cCtx.fillStyle = p.color;
-      cCtx.fillRect(p.x, p.y, p.size, p.size * 0.65);
-    }
-    cCtx.globalAlpha = 1;
-    if (particles.length) requestAnimationFrame(stepConfetti);
-    else launchConfetti._running = false;
-  }
+  // Confetti disabled
+  const launchConfetti = () => {};
 
   const eyebrowHtml = (left, right) =>
     `<div class="modal-eyebrow"><span class="l">${esc(left)}</span><span class="r">${esc(right)}</span></div>`;
@@ -619,23 +590,26 @@
         btn.className = `cell ${v.cls}`;
         btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status" data-cd="${c.position}">${st}</span>`;
         btn.onclick = async () => {
-          const isNowUnlocked = adv.demo_mode || nowMs() >= c.open_ts_ms;
+          let cellObj = c;
+          const isNowUnlocked = adv.demo_mode || nowMs() >= cellObj.open_ts_ms;
           if (!isNowUnlocked) {
             btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
-            showToast(`Откроется через ${fmt(c.open_ts_ms - nowMs())}`);
+            showToast(`Откроется через ${fmt(cellObj.open_ts_ms - nowMs())}`);
             return;
           }
-          if (c.status === "unopened") {
-            let r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/open`, { method: "POST" });
-            if (r.status === 403 && nowMs() >= c.open_ts_ms) {
-              // Small clock-jitter grace: retry once after 1.5s
+          if (cellObj.status === "unopened") {
+            let r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
+            if (r.status === 403 && nowMs() >= cellObj.open_ts_ms) {
               await new Promise((res) => setTimeout(res, 1500));
-              r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/open`, { method: "POST" });
+              r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
             }
             if (!r.ok) { showToast("Подожди секунду и нажми ещё раз"); return; }
-            c = await r.json(); updCell(c); renderRemoteGrid(); launchConfetti(45);
+            cellObj = await r.json();
+            updCell(cellObj);
+            renderRemoteGrid();
           }
-          renderRemoteModal(c); modalBackdrop.hidden = false;
+          renderRemoteModal(cellObj);
+          modalBackdrop.hidden = false;
         };
         gridEl.appendChild(btn);
       }
