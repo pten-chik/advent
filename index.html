@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div class="blobs" aria-hidden="true">
@@ -19,21 +19,25 @@
   <canvas id="confetti" aria-hidden="true"></canvas>
 
   <main class="container">
-    <header class="hero">
-      <div class="progress-bar">
-        <div class="stat"><span id="stat-won">0</span><small>получено</small></div>
-        <div class="divider"></div>
-        <div class="stat"><span id="stat-bonus">0</span><small>додеп вин</small></div>
-        <div class="divider"></div>
-        <div class="stat"><span id="stat-burned">0</span><small>сгорело</small></div>
-      </div>
-    </header>
+    <div id="admin-root" hidden></div>
 
-    <section id="grid" class="grid" aria-label="Ячейки адвента"></section>
+    <div id="advent-root">
+      <header class="hero">
+        <div class="progress-bar">
+          <div class="stat"><span id="stat-won">0</span><small>получено</small></div>
+          <div class="divider"></div>
+          <div class="stat"><span id="stat-bonus">0</span><small>додеп вин</small></div>
+          <div class="divider"></div>
+          <div class="stat"><span id="stat-burned">0</span><small>сгорело</small></div>
+        </div>
+      </header>
 
-    <footer class="footer">
-      <p>Открывай ячейку в её время. Хочешь ещё один подарок? Жми <b>ДОДЕП</b> 🎰</p>
-    </footer>
+      <section id="grid" class="grid" aria-label="Ячейки адвента"></section>
+
+      <footer class="footer">
+        <p>Открывай ячейку в её время. Хочешь ещё один подарок? Жми <b>ДОДЕП</b> 🎰</p>
+      </footer>
+    </div>
   </main>
 
   <!-- Modal -->
@@ -47,7 +51,7 @@
   <!-- Toast -->
   <div id="toast" class="toast" hidden></div>
 
-  <script src="config.js?v=2"></script>
-  <script src="app.js?v=2"></script>
+  <script src="config.js?v=3"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
