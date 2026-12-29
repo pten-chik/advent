@@ -20,7 +20,7 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  font-family: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   color: var(--text);
   background: linear-gradient(155deg, #fff2f8 0%, #ffd6e8 44%, #ffc5df 74%, #f4d8ff 100%);
   overflow-x: hidden;
@@ -102,7 +102,7 @@ html, body {
 
 h1 {
   margin: 0 0 8px;
-  font-family: "Comfortaa", "Manrope", sans-serif;
+  font-family: "Russo One", "Inter", sans-serif;
   font-size: clamp(30px, 7vw, 44px);
   font-weight: 700;
   line-height: 1.08;
@@ -131,7 +131,7 @@ h1 {
 }
 
 .stat span {
-  font-family: "Comfortaa", sans-serif;
+  font-family: "Russo One", sans-serif;
   font-size: 22px;
   font-weight: 700;
   color: var(--pink-deep);
@@ -190,7 +190,7 @@ h1 {
 }
 
 .cell-day {
-  font-family: "Comfortaa", sans-serif;
+  font-family: "Russo One", sans-serif;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -202,7 +202,7 @@ h1 {
 }
 
 .cell-mark {
-  font-family: "Comfortaa", sans-serif;
+  font-family: "Russo One", sans-serif;
   font-size: clamp(22px, 5.5vw, 30px);
   font-weight: 700;
   line-height: 1;
@@ -217,34 +217,34 @@ h1 {
 }
 
 .cell.ready {
-  background: linear-gradient(155deg, #ffffff 0%, #ffd4e8 100%);
-  box-shadow: 0 10px 28px rgba(255, 79, 163, 0.32);
+  background: #ffe0ef;
+  box-shadow: 0 10px 26px rgba(255, 79, 163, 0.28);
   animation: pulseGlow 2.2s ease-in-out infinite;
 }
 
 .cell.ready .cell-status { color: var(--pink-deep); }
 
 .cell.opened {
-  background: linear-gradient(155deg, #ffffff 0%, #ffe6f2 100%);
+  background: #ffedf5;
 }
 
 .cell.claimed {
-  background: linear-gradient(155deg, #ffffff 0%, #dcfce7 100%);
+  background: #dcfce7;
 }
 
 .cell.claimed .cell-mark,
 .cell.claimed .cell-status { color: var(--ok); }
 
 .cell.bonus-won {
-  background: linear-gradient(145deg, #fff5fa 0%, #ffd6ea 52%, #ebd8ff 100%);
-  box-shadow: 0 10px 26px rgba(255, 79, 163, 0.28);
+  background: #f5d8f0;
+  box-shadow: 0 10px 24px rgba(255, 79, 163, 0.24);
 }
 
 .cell.bonus-won .cell-mark,
 .cell.bonus-won .cell-status { color: var(--pink-deep); }
 
 .cell.burned {
-  background: linear-gradient(155deg, #ffe5ea 0%, #f5cbd3 100%);
+  background: #f8d4dc;
   opacity: 0.78;
 }
 
@@ -342,7 +342,7 @@ label.lbl {
   border-radius: 15px;
   border: none;
   text-decoration: none;
-  font-family: "Comfortaa", "Manrope", sans-serif;
+  font-family: "Russo One", "Inter", sans-serif;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -351,11 +351,11 @@ label.lbl {
 }
 
 .btn:active { transform: scale(0.97); }
-.btn-dodep { color: #fff; background: linear-gradient(135deg, #ff3e9d 0%, #ff70b8 50%, #a855f7 100%); box-shadow: 0 8px 20px rgba(255, 62, 157, 0.3); }
-.btn-tg { color: #fff; background: linear-gradient(135deg, #29a9eb, #0088cc); box-shadow: 0 8px 18px rgba(0, 136, 204, 0.24); }
-.btn-gold { color: #064e3b; background: linear-gradient(135deg, #a7f3d0, #5eead4); box-shadow: 0 6px 16px rgba(16, 185, 129, 0.2); }
-.btn-ghost { color: var(--pink-deep); background: rgba(255, 255, 255, 0.86); box-shadow: 0 4px 12px rgba(255, 79, 163, 0.1); }
-.btn-danger { color: #fff; background: linear-gradient(135deg, #ff4d6d, #e11d48); }
+.btn-dodep { color: #fff; background: #ff4fa3; box-shadow: 0 8px 18px rgba(255, 79, 163, 0.28); }
+.btn-tg { color: #fff; background: #1e96d4; box-shadow: 0 8px 16px rgba(30, 150, 212, 0.22); }
+.btn-gold { color: #064e3b; background: #6ee7b7; box-shadow: 0 6px 14px rgba(16, 185, 129, 0.18); }
+.btn-ghost { color: var(--pink-deep); background: rgba(255, 255, 255, 0.9); box-shadow: 0 4px 12px rgba(255, 79, 163, 0.1); }
+.btn-danger { color: #fff; background: #e11d48; }
 .btn-sm { width: auto; padding: 8px 13px; font-size: 13px; border-radius: 12px; }
 
 /* Modal */
@@ -404,7 +404,7 @@ label.lbl {
 
 .modal-eyebrow {
   display: inline-block;
-  font-family: "Comfortaa", sans-serif;
+  font-family: "Russo One", sans-serif;
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -499,7 +499,7 @@ label.lbl {
   background: rgba(255, 255, 255, 0.85);
 }
 .cell-add .plus {
-  font-family: "Comfortaa", sans-serif;
+  font-family: "Russo One", sans-serif;
   font-size: 36px;
   line-height: 1;
   font-weight: 600;
