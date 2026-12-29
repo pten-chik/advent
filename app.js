@@ -626,8 +626,13 @@
             return;
           }
           if (c.status === "unopened") {
-            const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/open`, { method: "POST" });
-            if (!r.ok) { showToast("Ещё рано"); return; }
+            let r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/open`, { method: "POST" });
+            if (r.status === 403 && nowMs() >= c.open_ts_ms) {
+              // Small clock-jitter grace: retry once after 1.5s
+              await new Promise((res) => setTimeout(res, 1500));
+              r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/open`, { method: "POST" });
+            }
+            if (!r.ok) { showToast("Подожди секунду и нажми ещё раз"); return; }
             c = await r.json(); updCell(c); renderRemoteGrid(); launchConfetti(45);
           }
           renderRemoteModal(c); modalBackdrop.hidden = false;
