@@ -114,6 +114,25 @@
   const eyebrowHtml = (left, right) =>
     `<div class="modal-eyebrow"><span class="l">${esc(left)}</span><span class="r">${esc(right)}</span></div>`;
 
+  const giftCardHtml = (title, desc, photoUrl = "") => {
+    const safeUrl = photoUrl ? esc(photoUrl) : "";
+    const bgLayers = safeUrl
+      ? `<div class="gift-box-bg" style="background-image:url('${safeUrl}')"></div><div class="gift-box-veil"></div>`
+      : "";
+    const imgHtml = safeUrl ? `<img class="gift-photo" src="${safeUrl}" alt="" />` : "";
+    return `
+      <div class="gift-box${safeUrl ? "" : " no-photo"}">
+        ${bgLayers}
+        <div class="gift-box-inner">
+          ${imgHtml}
+          <div class="gift-box-text">
+            <div class="gift-box-title">${esc(title)}</div>
+            <p class="gift-box-desc">${esc(desc)}</p>
+          </div>
+        </div>
+      </div>`;
+  };
+
   const livesHtml = (used, max) => {
     const left = Math.max(0, max - used);
     return `<div class="lives">${'<span class="life on"></span>'.repeat(left)}${'<span class="life"></span>'.repeat(Math.max(0, max - left))}</div>`;
@@ -656,17 +675,17 @@
         document.getElementById("b-sub").onclick = submit;
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
       } else if (c.status === "claimed") {
-        const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
+        const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
         modalBody.innerHTML = `${eyebrowHtml(c.label, "Сохранено")}<h2>Подарок сохранён</h2>
-          <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
+          ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "bonus_won") {
-        const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
-        const bPhoto = c.bonus_gift && c.bonus_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.bonus_gift.photo)}" alt="" />` : "";
+        const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
+        const bUrl = c.bonus_gift && c.bonus_gift.photo ? `${API_BASE}${c.bonus_gift.photo}` : "";
         modalBody.innerHTML = `${eyebrowHtml(c.label, "Джекпот")}<h2>Ты угадала</h2><p>Оба подарка твои.</p>
-          <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
-          <div class="gift-box bonus">${bPhoto}<div class="gift-box-title">${esc(c.bonus_gift.title)}</div><p class="gift-box-desc">${esc(c.bonus_gift.description)}</p></div>
+          ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
+          ${giftCardHtml(c.bonus_gift.title, c.bonus_gift.description, bUrl)}
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "burned") {

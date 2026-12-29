@@ -12,7 +12,7 @@
   --tg-danger: #d9264e;
   --radius-card: 16px;
   --radius-btn: 12px;
-  --radius-sheet: 20px;
+  --radius-sheet: 22px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -324,7 +324,7 @@ label.lbl {
   max-width: 400px;
   max-height: 88vh;
   overflow-y: auto;
-  padding: 18px;
+  padding: 16px;
   border-radius: var(--radius-sheet);
   background: var(--tg-card);
   color: var(--tg-text);
@@ -379,18 +379,64 @@ label.lbl {
 }
 
 .gift-box {
+  position: relative;
+  overflow: hidden;
   margin: 0 0 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  padding: 8px;
+  border-radius: 18px;
   background: var(--tg-card-soft);
 }
+.gift-box-bg {
+  position: absolute;
+  inset: -20px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(28px) saturate(1.45);
+  transform: scale(1.2);
+  opacity: 0.46;
+  pointer-events: none;
+  z-index: 0;
+}
+.gift-box-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+  z-index: 1;
+}
+:root[data-theme="dark"] .gift-box-veil {
+  background: rgba(18, 12, 16, 0.48);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .gift-box-veil {
+    background: rgba(18, 12, 16, 0.48);
+  }
+}
+.gift-box-inner {
+  position: relative;
+  z-index: 2;
+}
+.gift-box-text {
+  padding: 4px 6px 4px;
+}
 .gift-box-title { font-size: 15px; font-weight: 600; color: var(--tg-text); margin-bottom: 2px; }
-.gift-box-desc { font-size: 13.5px; color: var(--tg-hint); margin: 0; }
+.gift-box-desc { font-size: 13.5px; color: var(--tg-text); opacity: 0.78; margin: 0; }
+.gift-box .gift-photo {
+  border-radius: 11px;
+  margin: 0 0 8px;
+}
+.gift-box.no-photo {
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+.gift-box.no-photo .gift-box-text {
+  padding: 0;
+}
 
 .risk-card {
   margin: 0 0 14px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--tg-card-soft);
   font-size: 14px;
   line-height: 1.42;
