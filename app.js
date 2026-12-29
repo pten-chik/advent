@@ -77,6 +77,9 @@
     else launchConfetti._running = false;
   }
 
+  const eyebrowHtml = (left, right) =>
+    `<div class="modal-eyebrow"><span class="l">${esc(left)}</span><span class="r">${esc(right)}</span></div>`;
+
   const livesHtml = (used, max) => {
     const left = Math.max(0, max - used);
     return `<div class="lives">${'<span class="life on"></span>'.repeat(left)}${'<span class="life"></span>'.repeat(Math.max(0, max - left))}</div>`;
@@ -260,7 +263,7 @@
       function openSettingsModal() {
         modalBody.innerHTML = `
           <div class="modal-left">
-            <div style="text-align:center;"><div class="modal-eyebrow">Настройки адвента</div></div>
+            ${eyebrowHtml("Настройки", "Адвент")}
             <label class="lbl">Название</label>
             <input id="s-title" class="input" value="${esc(adv.title)}" />
             <label class="lbl">Описание</label>
@@ -298,7 +301,7 @@
         const hasBonus = !!((c.bonus_question || "").trim() || (c.bonus_title || "").trim());
         modalBody.innerHTML = `
           <div class="modal-left">
-            <div style="text-align:center;"><div class="modal-eyebrow">Ячейка ${idx + 1}</div></div>
+            ${eyebrowHtml(`Ячейка ${idx + 1}`, "Редактор")}
             <div class="grid-2">
               <div><label class="lbl">Подпись</label><input id="e-label" class="input" value="${esc(c.label)}" /></div>
               <div><label class="lbl">Когда откроется</label><input id="e-open" type="datetime-local" class="input" value="${isoToLocal(c.open_at)}" /></div>
@@ -534,10 +537,10 @@
   };
 
   function cellVisual(status, unlocked, pos) {
-    if (status === "bonus_won") return { cls: "bonus-won", mark: "WIN", text: "Оба твои" };
-    if (status === "claimed") return { cls: "claimed", mark: "OK", text: "Забрано" };
-    if (status === "burned") return { cls: "burned", mark: "×", text: "Сгорело" };
-    if (status === "opened" || status === "risking") return { cls: "opened", mark: String(pos), text: "ДОДЕП?" };
+    if (status === "bonus_won") return { cls: "done", mark: String(pos), text: "Получено" };
+    if (status === "claimed") return { cls: "done", mark: String(pos), text: "Получено" };
+    if (status === "burned") return { cls: "done-muted", mark: String(pos), text: "Сгорело" };
+    if (status === "opened" || status === "risking") return { cls: "opened", mark: String(pos), text: "Открыто" };
     if (unlocked) return { cls: "ready", mark: String(pos), text: "Открыть" };
     return { cls: "locked", mark: String(pos), text: "" };
   }
@@ -591,7 +594,7 @@
       if (c.status === "opened") {
         const hasB = !!(c.has_bonus && c.bonus_meta && c.bonus_meta.question);
         const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто</div>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
           ${mPhoto}
           <h2>${esc(c.main_gift.title)}</h2><p>${esc(c.main_gift.description)}</p>
           ${hasB ? `<div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё один секретный подарок.<br/>Но <b>${max} ошибки</b> — и <b>сгорят оба подарка.</b></div>` : ""}
@@ -603,7 +606,7 @@
         if (bRisk) bRisk.onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/risk`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); renderRemoteModal(c); };
         document.getElementById("b-claim").onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/claim`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); launchConfetti(60); renderRemoteModal(c); };
       } else if (c.status === "risking") {
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · ДОДЕП</div>${livesHtml(c.attempts_used, max)}
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "ДОДЕП")}${livesHtml(c.attempts_used, max)}
           <div class="question">${esc(c.bonus_meta.question)}</div>${c.bonus_meta.hint ? `<div class="hint">${esc(c.bonus_meta.hint)}</div>` : ""}
           <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
           <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
@@ -620,20 +623,20 @@
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
       } else if (c.status === "claimed") {
         const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><h2>Подарок сохранён</h2>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Сохранено")}<h2>Подарок сохранён</h2>
           <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "bonus_won") {
         const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
         const bPhoto = c.bonus_gift && c.bonus_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.bonus_gift.photo)}" alt="" />` : "";
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот</div><h2>Ты угадала</h2><p>Оба подарка твои.</p>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Джекпот")}<h2>Ты угадала</h2><p>Оба подарка твои.</p>
           <div class="gift-box">${mPhoto}<div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
           <div class="gift-box bonus">${bPhoto}<div class="gift-box-title">${esc(c.bonus_gift.title)}</div><p class="gift-box-desc">${esc(c.bonus_gift.description)}</p></div>
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "burned") {
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><h2>Оба подарка сгорели</h2>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Не повезло")}<h2>Оба подарка сгорели</h2>
           ${livesHtml(max, max)}
           <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа. Оба подарка этой ячейки аннулированы.</p></div>
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Понятно</button></div>`;
@@ -716,14 +719,14 @@
   function renderLocalModal(c, fb = "") {
     const cs = getCS(c.id);
     if (cs.status === "opened") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто</div>
+      modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
         <h2>${esc(c.mainGift.title)}</h2><p>${esc(c.mainGift.description)}</p>
         <div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus.gift.title)}»</b>.<br/>Но <b>${MAX_ATTEMPTS} ошибки</b> — и <b>сгорят оба подарка.</b></div>
         <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП</button><button class="btn btn-gold" id="b-claim">Забрать безопасно</button></div>`;
       document.getElementById("b-risk").onclick = () => { cs.status = "risking"; saveState(); renderLocalGrid(); renderLocalModal(c); };
       document.getElementById("b-claim").onclick = () => { cs.status = "claimed"; saveState(); renderLocalGrid(); launchConfetti(60); renderLocalModal(c); };
     } else if (cs.status === "risking") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · ДОДЕП</div>${livesHtml(cs.attemptsUsed, MAX_ATTEMPTS)}
+      modalBody.innerHTML = `${eyebrowHtml(c.label, "ДОДЕП")}${livesHtml(cs.attemptsUsed, MAX_ATTEMPTS)}
         <div class="question">${esc(c.bonus.question)}</div>${c.bonus.hint ? `<div class="hint">${esc(c.bonus.hint)}</div>` : ""}
         <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
         <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
@@ -736,18 +739,18 @@
       document.getElementById("b-sub").onclick = submit;
       inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
     } else if (cs.status === "claimed") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><h2>Подарок сохранён</h2>
+      modalBody.innerHTML = `${eyebrowHtml(c.label, "Сохранено")}<h2>Подарок сохранён</h2>
         <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
         <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
       document.getElementById("b-ok").onclick = closeModal;
     } else if (cs.status === "bonus_won") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот</div><h2>Ты угадала</h2><p>Оба подарка твои.</p>
+      modalBody.innerHTML = `${eyebrowHtml(c.label, "Джекпот")}<h2>Ты угадала</h2><p>Оба подарка твои.</p>
         <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
         <div class="gift-box bonus"><div class="gift-box-title">${esc(c.bonus.gift.title)}</div><p class="gift-box-desc">${esc(c.bonus.gift.description)}</p></div>
         <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
       document.getElementById("b-ok").onclick = closeModal;
     } else if (cs.status === "burned") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><h2>Оба подарка сгорели</h2>
+      modalBody.innerHTML = `${eyebrowHtml(c.label, "Не повезло")}<h2>Оба подарка сгорели</h2>
         ${livesHtml(MAX_ATTEMPTS, MAX_ATTEMPTS)}
         <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа. Оба подарка этой ячейки аннулированы.</p></div>
         <div class="actions"><button class="btn btn-ghost" id="b-ok">Понятно</button></div>`;
