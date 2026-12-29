@@ -5,6 +5,8 @@
   const params = new URLSearchParams(window.location.search);
   const viewMode = params.get("view");
   const slugParam = params.get("id");
+  const fromAdmin = params.get("from") === "admin";
+  const cleanBase = `${window.location.origin}${window.location.pathname}`;
 
   const toastEl = document.getElementById("toast");
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -22,42 +24,28 @@
     return fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers, credentials: "include" }));
   };
 
-  // --- Sparkly hearts & stars background ---
-  const snowCanvas = document.getElementById("snow");
-  const sCtx = snowCanvas.getContext("2d");
-  const glyphs = ["💖", "✨", "🎀", "🩷", "⭐️"];
-  let flakes = [];
-  function resizeSnow() {
-    snowCanvas.width = window.innerWidth;
-    snowCanvas.height = window.innerHeight;
-    flakes = Array.from({ length: 22 }, () => ({
-      x: Math.random() * snowCanvas.width,
-      y: Math.random() * snowCanvas.height,
-      size: Math.random() * 10 + 12,
-      s: Math.random() * 0.55 + 0.25,
-      d: Math.random() * 0.45 - 0.22,
-      g: glyphs[Math.floor(Math.random() * glyphs.length)],
-      a: Math.random() * 0.35 + 0.22,
-    }));
+  async function tryTelegramAutoAuth() {
+    try {
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (tg && tg.initData) {
+        tg.ready();
+        tg.expand();
+        const wr = await apiFetch("/api/auth/webapp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ init_data: tg.initData }),
+        });
+        if (wr.ok) {
+          const wd = await wr.json();
+          if (wd.session_token) localStorage.setItem(SESSION_KEY, wd.session_token);
+          return wd.user;
+        }
+      }
+    } catch {}
+    return null;
   }
-  function drawSnow() {
-    sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
-    for (const f of flakes) {
-      sCtx.globalAlpha = f.a;
-      sCtx.font = `${f.size}px sans-serif`;
-      sCtx.fillText(f.g, f.x, f.y);
-      f.y += f.s;
-      f.x += f.d;
-      if (f.y > snowCanvas.height + 24) { f.y = -20; f.x = Math.random() * snowCanvas.width; }
-    }
-    sCtx.globalAlpha = 1;
-    requestAnimationFrame(drawSnow);
-  }
-  window.addEventListener("resize", resizeSnow);
-  resizeSnow();
-  drawSnow();
 
-  // --- Confetti ---
+  // --- Confetti (geometric shapes, no emojis) ---
   const confCanvas = document.getElementById("confetti");
   const cCtx = confCanvas.getContext("2d");
   let particles = [];
@@ -89,6 +77,11 @@
     else launchConfetti._running = false;
   }
 
+  const livesHtml = (used, max) => {
+    const left = Math.max(0, max - used);
+    return `<div class="lives">${'<span class="life on"></span>'.repeat(left)}${'<span class="life"></span>'.repeat(Math.max(0, max - left))}</div>`;
+  };
+
   // =========================================================
   // MODE 1: AUTHOR PANEL (?view=admin)
   // =========================================================
@@ -96,8 +89,6 @@
     document.getElementById("advent-root").hidden = true;
     const root = document.getElementById("admin-root");
     root.hidden = false;
-
-    const cleanBase = `${window.location.origin}${window.location.pathname}`;
     let pollTimer = null;
 
     function isoToLocal(iso) {
@@ -111,14 +102,13 @@
     async function renderLogin() {
       root.innerHTML = `
         <header class="hero">
-          <div class="hero-stickers">🎀 ✨ 💖 🎰</div>
           <h1>Панель автора</h1>
         </header>
         <div class="panel" style="text-align:center;">
           <p style="font-weight:700; margin-top:0;">Войди через Telegram, чтобы создать или изменить свои адвенты</p>
-          <button id="btn-login" class="btn btn-tg">✈️ Войти через Telegram</button>
+          <button id="btn-login" class="btn btn-tg">Войти через Telegram</button>
           <div id="login-wait" hidden style="margin-top:14px;">
-            <p style="font-size:13.5px; margin:0 0 10px;">Нажми <b>Start</b> в открывшемся боте — панель откроется автоматически!</p>
+            <p style="font-size:13.5px; margin:0 0 10px;">Нажми <b>Start</b> в открывшемся боте — панель откроется автоматически.</p>
             <a id="login-link" class="btn btn-dodep btn-sm" target="_blank" rel="noopener">Открыть бота</a>
           </div>
         </div>
@@ -137,7 +127,7 @@
           if (cd.status === "ok") {
             clearInterval(pollTimer);
             if (cd.session_token) localStorage.setItem(SESSION_KEY, cd.session_token);
-            showToast("Добро пожаловать! 💖");
+            showToast("Вход выполнен");
             renderDashboard(cd.user);
           } else if (cd.status === "expired") {
             clearInterval(pollTimer);
@@ -155,11 +145,11 @@
       root.innerHTML = `
         <div class="panel row-between">
           <div>
-            <div style="font-weight:800; font-size:16px;">💖 ${esc(user.first_name || "Автор")}${esc(uname)}</div>
+            <div style="font-weight:800; font-size:16px;">${esc(user.first_name || "Автор")}${esc(uname)}</div>
             <div style="font-size:12px; color:var(--muted);">Только ты видишь свои адвенты</div>
           </div>
           <div class="row">
-            <button id="btn-create" class="btn btn-dodep btn-sm">+ Новый</button>
+            <button id="btn-create" class="btn btn-dodep btn-sm">Новый</button>
             <button id="btn-logout" class="btn btn-ghost btn-sm">Выйти</button>
           </div>
         </div>
@@ -177,12 +167,12 @@
       };
       const list = document.getElementById("adv-list");
       if (!data.advents.length) {
-        list.innerHTML = `<div class="panel" style="text-align:center;font-weight:700;">Пока нет адвентов. Жми «+ Новый»! 🎁</div>`;
+        list.innerHTML = `<div class="panel" style="text-align:center;font-weight:700;">Пока нет адвентов. Нажми «Новый».</div>`;
         return;
       }
       list.innerHTML = data.advents.map((a) => {
         const tgInvite = `https://t.me/${BOT_USERNAME}?start=gift_${a.slug}`;
-        const share = `${cleanBase}?id=${a.slug}`;
+        const previewUrl = `${cleanBase}?id=${a.slug}&from=admin`;
         return `
           <div class="panel">
             <div class="row-between">
@@ -194,17 +184,17 @@
                 </div>
               </div>
               <div class="row">
-                <button class="btn btn-dodep btn-sm" data-edit="${a.slug}">✏️ Править</button>
-                <a class="btn btn-ghost btn-sm" href="${share}" target="_blank">Превью</a>
-                <button class="btn btn-tg btn-sm" data-copy="${tgInvite}">💌 Подарить (TG)</button>
-                <button class="btn btn-danger btn-sm" data-del="${a.slug}">🗑</button>
+                <button class="btn btn-dodep btn-sm" data-edit="${a.slug}">Править</button>
+                <a class="btn btn-ghost btn-sm" href="${previewUrl}">Превью</a>
+                <button class="btn btn-tg btn-sm" data-copy="${tgInvite}">Подарить</button>
+                <button class="btn btn-danger btn-sm" data-del="${a.slug}">Удалить</button>
               </div>
             </div>
           </div>
         `;
       }).join("");
       list.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => renderEditor(user, b.dataset.edit));
-      list.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); showToast("Ссылка скопирована! 💕"); });
+      list.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => { navigator.clipboard.writeText(b.dataset.copy); showToast("TG-ссылка скопирована"); });
       list.querySelectorAll("[data-del]").forEach((b) => b.onclick = async () => {
         if (!confirm("Удалить этот адвент?")) return;
         await apiFetch(`/api/my/advents/${b.dataset.del}`, { method: "DELETE" });
@@ -218,18 +208,18 @@
       if (!r.ok) return renderDashboard(user);
       const adv = await r.json();
       const tgInvite = `https://t.me/${BOT_USERNAME}?start=gift_${slug}`;
-      const share = `${cleanBase}?id=${slug}`;
+      const previewUrl = `${cleanBase}?id=${slug}&from=admin`;
       root.innerHTML = `
         <div class="row-between" style="margin-bottom:12px;">
-          <button id="btn-back" class="btn btn-ghost btn-sm">← Назад</button>
+          <button id="btn-back" class="btn btn-ghost btn-sm">Назад</button>
           <div class="row">
-            <button id="btn-copy" class="btn btn-tg btn-sm">💌 Ссылка для девушки (TG)</button>
-            <a class="btn btn-ghost btn-sm" href="${share}" target="_blank">Превью</a>
-            <button id="btn-reset" class="btn btn-danger btn-sm">↺ Сброс</button>
+            <button id="btn-copy" class="btn btn-tg btn-sm">Ссылка TG</button>
+            <a class="btn btn-ghost btn-sm" href="${previewUrl}">Превью</a>
+            <button id="btn-reset" class="btn btn-danger btn-sm">Сброс</button>
           </div>
         </div>
         <div class="panel">
-          <div style="font-family:'Fredoka',sans-serif; font-size:20px; font-weight:700; margin-bottom:8px;">🎀 Настройки</div>
+          <div style="font-family:'Fredoka',sans-serif; font-size:20px; font-weight:700; margin-bottom:8px;">Настройки</div>
           <label class="lbl">Название</label>
           <input id="f-title" class="input" value="${esc(adv.title)}" />
           <label class="lbl">Описание</label>
@@ -248,45 +238,41 @@
           ${adv.cells.map((c) => `
             <div class="panel" data-pos="${c.position}">
               <div class="row-between">
-                <div style="font-family:'Fredoka',sans-serif; font-size:18px; font-weight:700;">${esc(c.main_emoji)} Ячейка ${c.position}</div>
-                <span class="badge" style="margin:0;">${esc(c.progress.status)}</span>
+                <div style="font-family:'Fredoka',sans-serif; font-size:18px; font-weight:700;">Ячейка ${c.position}</div>
+                <span class="badge">${esc(c.progress.status)}</span>
               </div>
               <div class="grid-2">
                 <div><label class="lbl">Подпись дня</label><input class="input c-label" value="${esc(c.label)}" /></div>
                 <div><label class="lbl">Дата и время открытия</label><input type="datetime-local" class="input c-open" value="${isoToLocal(c.open_at)}" /></div>
               </div>
-              <div class="grid-2">
-                <div><label class="lbl">Эмодзи подарка</label><input class="input c-me" value="${esc(c.main_emoji)}" /></div>
-                <div><label class="lbl">Название подарка</label><input class="input c-mt" value="${esc(c.main_title)}" /></div>
-              </div>
+              <label class="lbl">Название подарка</label>
+              <input class="input c-mt" value="${esc(c.main_title)}" />
               <label class="lbl">Описание подарка</label>
               <textarea class="textarea c-md">${esc(c.main_desc)}</textarea>
-              <div style="margin-top:12px; padding-top:10px; border-top:2px dashed rgba(255,79,163,0.22); font-weight:800; font-size:13px; color:var(--pink-deep);">🎰 Бонус (ДОДЕП)</div>
+              <div class="section-sep">Бонус (ДОДЕП)</div>
               <label class="lbl">Вопрос</label>
               <input class="input c-bq" value="${esc(c.bonus_question)}" />
               <div class="grid-2">
                 <div><label class="lbl">Подсказка</label><input class="input c-bh" value="${esc(c.bonus_hint)}" /></div>
                 <div><label class="lbl">Ответы (через запятую)</label><input class="input c-ba" value="${esc((c.bonus_answers || []).join(", "))}" /></div>
               </div>
-              <div class="grid-2">
-                <div><label class="lbl">Эмодзи бонуса</label><input class="input c-be" value="${esc(c.bonus_emoji)}" /></div>
-                <div><label class="lbl">Название бонуса</label><input class="input c-bt" value="${esc(c.bonus_title)}" /></div>
-              </div>
+              <label class="lbl">Название бонуса</label>
+              <input class="input c-bt" value="${esc(c.bonus_title)}" />
               <label class="lbl">Описание бонуса</label>
               <textarea class="textarea c-bd">${esc(c.bonus_desc)}</textarea>
             </div>
           `).join("")}
         </div>
         <div class="panel" style="position:sticky; bottom:12px; z-index:20;">
-          <button id="btn-save" class="btn btn-dodep">💾 Сохранить изменения</button>
+          <button id="btn-save" class="btn btn-dodep">Сохранить изменения</button>
         </div>
       `;
       document.getElementById("btn-back").onclick = () => renderDashboard(user);
-      document.getElementById("btn-copy").onclick = () => { navigator.clipboard.writeText(tgInvite); showToast("TG-ссылка скопирована! Кидай её девушке 💕"); };
+      document.getElementById("btn-copy").onclick = () => { navigator.clipboard.writeText(tgInvite); showToast("TG-ссылка скопирована"); };
       document.getElementById("btn-reset").onclick = async () => {
         if (!confirm("Сбросить весь прогресс?")) return;
         await apiFetch(`/api/my/advents/${slug}/reset`, { method: "POST" });
-        showToast("Прогресс сброшен!");
+        showToast("Прогресс сброшен");
         renderEditor(user, slug);
       };
       document.getElementById("btn-save").onclick = async () => {
@@ -296,19 +282,19 @@
             position: Number(el.dataset.pos),
             label: el.querySelector(".c-label").value.trim() || `День ${el.dataset.pos}`,
             open_at: lv ? new Date(lv).toISOString() : new Date().toISOString(),
-            main_emoji: el.querySelector(".c-me").value.trim() || "🎁",
+            main_emoji: "",
             main_title: el.querySelector(".c-mt").value.trim(),
             main_desc: el.querySelector(".c-md").value.trim(),
             bonus_question: el.querySelector(".c-bq").value.trim(),
             bonus_hint: el.querySelector(".c-bh").value.trim(),
             bonus_answers: el.querySelector(".c-ba").value.split(",").map((s) => s.trim()).filter(Boolean),
-            bonus_emoji: el.querySelector(".c-be").value.trim() || "👑",
+            bonus_emoji: "",
             bonus_title: el.querySelector(".c-bt").value.trim(),
             bonus_desc: el.querySelector(".c-bd").value.trim(),
           };
         });
         const payload = {
-          title: document.getElementById("f-title").value.trim() || "Адвент для тебя",
+          title: document.getElementById("f-title").value.trim() || "Адвент",
           subtitle: document.getElementById("f-sub").value.trim(),
           max_attempts: Number(document.getElementById("f-att").value) || 3,
           demo_mode: document.getElementById("f-demo").checked,
@@ -317,34 +303,14 @@
         const sr = await apiFetch(`/api/my/advents/${slug}`, {
           method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
         });
-        if (sr.ok) showToast("Сохранено! Уже видно на сайте 💖");
+        if (sr.ok) showToast("Сохранено");
         else showToast("Ошибка сохранения");
       };
     }
 
     (async () => {
-      // 1. Seamless auto-login inside Telegram Mini App using cryptographically verified initData
-      try {
-        const tg = window.Telegram && window.Telegram.WebApp;
-        if (tg) {
-          tg.ready();
-          tg.expand();
-          if (tg.initData) {
-            const wr = await apiFetch("/api/auth/webapp", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ init_data: tg.initData }),
-            });
-            if (wr.ok) {
-              const wd = await wr.json();
-              if (wd.session_token) localStorage.setItem(SESSION_KEY, wd.session_token);
-              return renderDashboard(wd.user);
-            }
-          }
-        }
-      } catch {}
-
-      // 2. Fallback: existing session token (regular browser)
+      const tgUser = await tryTelegramAutoAuth();
+      if (tgUser) return renderDashboard(tgUser);
       const r = await apiFetch("/api/me");
       const d = await r.json();
       if (d.user) renderDashboard(d.user);
@@ -354,7 +320,7 @@
   }
 
   // =========================================================
-  // MODE 2: RECIPIENT VIEW (?id=<slug> from API)
+  // MODE 2: RECIPIENT / PREVIEW VIEW (?id=<slug>)
   // =========================================================
   const gridEl = document.getElementById("grid");
   const modalBackdrop = document.getElementById("modal-backdrop");
@@ -364,14 +330,29 @@
   document.getElementById("modal-close").onclick = closeModal;
   modalBackdrop.onclick = (e) => { if (e.target === modalBackdrop) closeModal(); };
 
+  if (fromAdmin) {
+    document.getElementById("preview-bar").hidden = false;
+    document.getElementById("btn-back-admin").onclick = () => {
+      window.location.href = `${cleanBase}?view=admin`;
+    };
+  }
+
   const fmt = (ms) => {
-    if (ms <= 0) return "Открыть!";
+    if (ms <= 0) return "Открыть";
     const t = Math.floor(ms / 1000);
     const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
     const p = (n) => String(n).padStart(2, "0");
     return d > 0 ? `${d}д ${p(h)}:${p(m)}` : `${p(h)}:${p(m)}:${p(s)}`;
   };
-  const hearts = (used, max) => "❤️".repeat(Math.max(0, max - used)) + "🖤".repeat(Math.min(max, used));
+
+  function cellVisual(status, unlocked, pos) {
+    if (status === "bonus_won") return { cls: "bonus-won", mark: "WIN", text: "Оба твои" };
+    if (status === "claimed") return { cls: "claimed", mark: "OK", text: "Забрано" };
+    if (status === "burned") return { cls: "burned", mark: "×", text: "Сгорело" };
+    if (status === "opened" || status === "risking") return { cls: "opened", mark: String(pos), text: "ДОДЕП?" };
+    if (unlocked) return { cls: "ready", mark: String(pos), text: "Открыть" };
+    return { cls: "locked", mark: String(pos), text: "" };
+  }
 
   if (slugParam) {
     let adv = null;
@@ -386,28 +367,22 @@
         if (c.status === "claimed" || c.status === "bonus_won") won++;
         if (c.status === "bonus_won") bonus++;
         if (c.status === "burned") burned++;
-        const btn = document.createElement("button");
-        btn.className = "cell";
-        let icon = "🔒", st = fmt(c.open_ts_ms - nowMs());
         const unlocked = adv.demo_mode || nowMs() >= c.open_ts_ms;
-        if (c.status === "bonus_won") { btn.classList.add("bonus-won"); icon = "👑"; st = "Оба твои!"; }
-        else if (c.status === "claimed") { btn.classList.add("claimed"); icon = c.main_gift.emoji; st = "Забрано"; }
-        else if (c.status === "burned") { btn.classList.add("burned"); icon = "💨"; st = "Сгорело"; }
-        else if (c.status === "opened" || c.status === "risking") {
-          btn.classList.add("opened"); icon = c.main_gift.emoji;
-          st = c.status === "risking" ? `Попыток: ${adv.max_attempts - c.attempts_used}` : "ДОДЕП?";
-        } else if (unlocked) { btn.classList.add("ready"); icon = "🎁"; st = "Открыть!"; }
-        else btn.classList.add("locked");
-        btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-icon">${icon}</span><span class="cell-status" data-cd="${c.position}">${st}</span>`;
+        const v = cellVisual(c.status, unlocked, c.position);
+        const st = v.cls === "locked" ? fmt(c.open_ts_ms - nowMs())
+          : (c.status === "risking" ? `Попыток: ${adv.max_attempts - c.attempts_used}` : v.text);
+        const btn = document.createElement("button");
+        btn.className = `cell ${v.cls}`;
+        btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status" data-cd="${c.position}">${st}</span>`;
         btn.onclick = async () => {
-          if (!(adv.demo_mode || nowMs() >= c.open_ts_ms)) {
+          if (!unlocked) {
             btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
-            showToast(`Откроется через ${fmt(c.open_ts_ms - nowMs())} ⏳`);
+            showToast(`Откроется через ${fmt(c.open_ts_ms - nowMs())}`);
             return;
           }
           if (c.status === "unopened") {
             const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/open`, { method: "POST" });
-            if (!r.ok) { showToast("Ещё рано!"); return; }
+            if (!r.ok) { showToast("Ещё рано"); return; }
             c = await r.json(); updCell(c); renderRemoteGrid(); launchConfetti(45);
           }
           renderRemoteModal(c); modalBackdrop.hidden = false;
@@ -422,17 +397,17 @@
     function renderRemoteModal(c, fb = "") {
       const max = adv.max_attempts;
       if (c.status === "opened") {
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто!</div><div class="modal-emoji">${c.main_gift.emoji}</div>
+        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто</div>
           <h2>${esc(c.main_gift.title)}</h2><p>${esc(c.main_gift.description)}</p>
-          <div class="risk-card">🎰 <b>Хочешь доп. подарок? Жми ДОДЕП!</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus_meta.title)}»</b>.<br/>Но <b>${max} ошибки</b> — и <b>сгорят ОБА подарка!</b></div>
-          <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП 🎰</button><button class="btn btn-gold" id="b-claim">Забрать безопасно ✅</button></div>`;
+          <div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus_meta.title)}»</b>.<br/>Но <b>${max} ошибки</b> — и <b>сгорят оба подарка.</b></div>
+          <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП</button><button class="btn btn-gold" id="b-claim">Забрать безопасно</button></div>`;
         document.getElementById("b-risk").onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/risk`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); renderRemoteModal(c); };
         document.getElementById("b-claim").onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/claim`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); launchConfetti(60); renderRemoteModal(c); };
       } else if (c.status === "risking") {
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · ДОДЕП</div><div class="hearts">${hearts(c.attempts_used, max)}</div>
+        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · ДОДЕП</div>${livesHtml(c.attempts_used, max)}
           <div class="question">${esc(c.bonus_meta.question)}</div>${c.bonus_meta.hint ? `<div class="hint">${esc(c.bonus_meta.hint)}</div>` : ""}
           <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
-          <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Крутить / Проверить ответ 🎰</button></div>`;
+          <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
         const inp = document.getElementById("ans"); setTimeout(() => inp.focus(), 50);
         const submit = async () => {
           if (!inp.value.trim()) return;
@@ -440,50 +415,34 @@
           const d = await r.json(); c = d.cell; updCell(c); renderRemoteGrid();
           if (d.correct) { launchConfetti(140); renderRemoteModal(c); }
           else if (c.status === "burned") renderRemoteModal(c);
-          else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderRemoteModal(c, `Неправильно! Осталось попыток: ${max - c.attempts_used}`); }
+          else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderRemoteModal(c, `Неправильно. Осталось попыток: ${max - c.attempts_used}`); }
         };
         document.getElementById("b-sub").onclick = submit;
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
       } else if (c.status === "claimed") {
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><div class="modal-emoji">${c.main_gift.emoji}</div><h2>Подарок сохранён!</h2>
-          <div class="gift-box"><div class="gift-box-title">${c.main_gift.emoji} ${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
-          <div class="actions"><button class="btn btn-gold" id="b-ok">Супер ❤️</button></div>`;
+        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><h2>Подарок сохранён</h2>
+          <div class="gift-box"><div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
+          <div class="actions"><button class="btn btn-gold" id="b-ok">Готово</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "bonus_won") {
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот!</div><div class="modal-emoji">👑</div><h2>Ты угадала!</h2><p>Оба подарка — твои!</p>
-          <div class="gift-box"><div class="gift-box-title">${c.main_gift.emoji} ${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
-          <div class="gift-box bonus"><div class="gift-box-title">${c.bonus_gift.emoji} ${esc(c.bonus_gift.title)}</div><p class="gift-box-desc">${esc(c.bonus_gift.description)}</p></div>
-          <div class="actions"><button class="btn btn-gold" id="b-ok">Забрать оба 🎉</button></div>`;
+        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот</div><h2>Ты угадала</h2><p>Оба подарка твои.</p>
+          <div class="gift-box"><div class="gift-box-title">${esc(c.main_gift.title)}</div><p class="gift-box-desc">${esc(c.main_gift.description)}</p></div>
+          <div class="gift-box bonus"><div class="gift-box-title">${esc(c.bonus_gift.title)}</div><p class="gift-box-desc">${esc(c.bonus_gift.description)}</p></div>
+          <div class="actions"><button class="btn btn-gold" id="b-ok">Забрать оба</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "burned") {
-        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><div class="modal-emoji">💨</div><h2>Оба подарка сгорели</h2>
-          <div class="hearts">${hearts(max, max)}</div>
-          <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа! Оба подарка этой ячейки аннулированы.</p></div>
-          <div class="actions"><button class="btn btn-ghost" id="b-ok">Эх, ладно</button></div>`;
+        modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><h2>Оба подарка сгорели</h2>
+          ${livesHtml(max, max)}
+          <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа. Оба подарка этой ячейки аннулированы.</p></div>
+          <div class="actions"><button class="btn btn-ghost" id="b-ok">Понятно</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       }
     }
 
     (async () => {
-      // Auto-auth inside Telegram Mini App so private recipient lock works seamlessly
-      try {
-        const tg = window.Telegram && window.Telegram.WebApp;
-        if (tg && tg.initData) {
-          tg.ready(); tg.expand();
-          const wr = await apiFetch("/api/auth/webapp", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ init_data: tg.initData }),
-          });
-          if (wr.ok) {
-            const wd = await wr.json();
-            if (wd.session_token) localStorage.setItem(SESSION_KEY, wd.session_token);
-          }
-        }
-      } catch {}
-
+      await tryTelegramAutoAuth();
       const r = await apiFetch(`/api/advent/${slugParam}`);
-      if (r.status === 403) { gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;font-weight:700;">🔒 Этот адвент приватный — открой его через @${BOT_USERNAME}</div>`; return; }
+      if (r.status === 403) { gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;font-weight:700;">Этот адвент приватный. Открой его через @${BOT_USERNAME}.</div>`; return; }
       if (!r.ok) { gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;font-weight:700;">Адвент не найден</div>`; return; }
       adv = await r.json();
       timeOffset = adv.server_time_ms - Date.now();
@@ -505,7 +464,7 @@
   }
 
   // =========================================================
-  // MODE 3: STATIC DEMO FROM config.js (no ?id and no ?view=admin)
+  // MODE 3: STATIC DEMO FROM config.js
   // =========================================================
   const cfg = window.ADVENT_CONFIG;
   const STORAGE_KEY = "advent_9_cells_state_v1";
@@ -529,18 +488,15 @@
       if (cs.status === "claimed" || cs.status === "bonus_won") won++;
       if (cs.status === "bonus_won") bonus++;
       if (cs.status === "burned") burned++;
+      const unlocked = isUnl(c);
+      const v = cellVisual(cs.status, unlocked, c.id);
+      const st = v.cls === "locked" ? fmt(new Date(c.openAt).getTime() - Date.now())
+        : (cs.status === "risking" ? `Попыток: ${MAX_ATTEMPTS - cs.attemptsUsed}` : v.text);
       const btn = document.createElement("button");
-      btn.className = "cell";
-      let icon = "🔒", st = fmt(new Date(c.openAt).getTime() - Date.now());
-      if (cs.status === "bonus_won") { btn.classList.add("bonus-won"); icon = "👑"; st = "Оба твои!"; }
-      else if (cs.status === "claimed") { btn.classList.add("claimed"); icon = c.mainGift.emoji; st = "Забрано"; }
-      else if (cs.status === "burned") { btn.classList.add("burned"); icon = "💨"; st = "Сгорело"; }
-      else if (cs.status === "opened" || cs.status === "risking") { btn.classList.add("opened"); icon = c.mainGift.emoji; st = cs.status === "risking" ? `Попыток: ${MAX_ATTEMPTS - cs.attemptsUsed}` : "ДОДЕП?"; }
-      else if (isUnl(c)) { btn.classList.add("ready"); icon = "🎁"; st = "Открыть!"; }
-      else btn.classList.add("locked");
-      btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-icon">${icon}</span><span class="cell-status" data-cd="${c.id}">${st}</span>`;
+      btn.className = `cell ${v.cls}`;
+      btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status" data-cd="${c.id}">${st}</span>`;
       btn.onclick = () => {
-        if (!isUnl(c)) { btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake"); showToast(`Откроется ${c.displayDate} ⏳`); return; }
+        if (!unlocked) { btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake"); showToast(`Откроется ${c.displayDate}`); return; }
         if (cs.status === "unopened") { cs.status = "opened"; saveState(); renderLocalGrid(); launchConfetti(45); }
         renderLocalModal(c); modalBackdrop.hidden = false;
       };
@@ -554,41 +510,41 @@
   function renderLocalModal(c, fb = "") {
     const cs = getCS(c.id);
     if (cs.status === "opened") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто!</div><div class="modal-emoji">${c.mainGift.emoji}</div>
+      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Открыто</div>
         <h2>${esc(c.mainGift.title)}</h2><p>${esc(c.mainGift.description)}</p>
-        <div class="risk-card">🎰 <b>Хочешь доп. подарок? Жми ДОДЕП!</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus.gift.title)}»</b>.<br/>Но <b>${MAX_ATTEMPTS} ошибки</b> — и <b>сгорят ОБА подарка!</b></div>
-        <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП 🎰</button><button class="btn btn-gold" id="b-claim">Забрать безопасно ✅</button></div>`;
+        <div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus.gift.title)}»</b>.<br/>Но <b>${MAX_ATTEMPTS} ошибки</b> — и <b>сгорят оба подарка.</b></div>
+        <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП</button><button class="btn btn-gold" id="b-claim">Забрать безопасно</button></div>`;
       document.getElementById("b-risk").onclick = () => { cs.status = "risking"; saveState(); renderLocalGrid(); renderLocalModal(c); };
       document.getElementById("b-claim").onclick = () => { cs.status = "claimed"; saveState(); renderLocalGrid(); launchConfetti(60); renderLocalModal(c); };
     } else if (cs.status === "risking") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · ДОДЕП</div><div class="hearts">${hearts(cs.attemptsUsed, MAX_ATTEMPTS)}</div>
+      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · ДОДЕП</div>${livesHtml(cs.attemptsUsed, MAX_ATTEMPTS)}
         <div class="question">${esc(c.bonus.question)}</div>${c.bonus.hint ? `<div class="hint">${esc(c.bonus.hint)}</div>` : ""}
         <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
-        <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Крутить / Проверить ответ 🎰</button></div>`;
+        <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
       const inp = document.getElementById("ans"); setTimeout(() => inp.focus(), 50);
       const submit = () => {
         if (!norm(inp.value)) return;
         if (c.bonus.answers.map(norm).includes(norm(inp.value))) { cs.status = "bonus_won"; saveState(); renderLocalGrid(); launchConfetti(140); renderLocalModal(c); }
-        else { cs.attemptsUsed++; saveState(); renderLocalGrid(); if (cs.attemptsUsed >= MAX_ATTEMPTS) { cs.status = "burned"; saveState(); renderLocalGrid(); renderLocalModal(c); } else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderLocalModal(c, `Неправильно! Осталось попыток: ${MAX_ATTEMPTS - cs.attemptsUsed}`); } }
+        else { cs.attemptsUsed++; saveState(); renderLocalGrid(); if (cs.attemptsUsed >= MAX_ATTEMPTS) { cs.status = "burned"; saveState(); renderLocalGrid(); renderLocalModal(c); } else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderLocalModal(c, `Неправильно. Осталось попыток: ${MAX_ATTEMPTS - cs.attemptsUsed}`); } }
       };
       document.getElementById("b-sub").onclick = submit;
       inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
     } else if (cs.status === "claimed") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><div class="modal-emoji">${c.mainGift.emoji}</div><h2>Подарок сохранён!</h2>
-        <div class="gift-box"><div class="gift-box-title">${c.mainGift.emoji} ${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
-        <div class="actions"><button class="btn btn-gold" id="b-ok">Супер ❤️</button></div>`;
+      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)}</div><h2>Подарок сохранён</h2>
+        <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
+        <div class="actions"><button class="btn btn-gold" id="b-ok">Готово</button></div>`;
       document.getElementById("b-ok").onclick = closeModal;
     } else if (cs.status === "bonus_won") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот!</div><div class="modal-emoji">👑</div><h2>Ты угадала!</h2><p>Оба подарка — твои!</p>
-        <div class="gift-box"><div class="gift-box-title">${c.mainGift.emoji} ${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
-        <div class="gift-box bonus"><div class="gift-box-title">${c.bonus.gift.emoji} ${esc(c.bonus.gift.title)}</div><p class="gift-box-desc">${esc(c.bonus.gift.description)}</p></div>
-        <div class="actions"><button class="btn btn-gold" id="b-ok">Забрать оба 🎉</button></div>`;
+      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Джекпот</div><h2>Ты угадала</h2><p>Оба подарка твои.</p>
+        <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
+        <div class="gift-box bonus"><div class="gift-box-title">${esc(c.bonus.gift.title)}</div><p class="gift-box-desc">${esc(c.bonus.gift.description)}</p></div>
+        <div class="actions"><button class="btn btn-gold" id="b-ok">Забрать оба</button></div>`;
       document.getElementById("b-ok").onclick = closeModal;
     } else if (cs.status === "burned") {
-      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><div class="modal-emoji">💨</div><h2>Оба подарка сгорели</h2>
-        <div class="hearts">${hearts(MAX_ATTEMPTS, MAX_ATTEMPTS)}</div>
-        <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа! Оба подарка этой ячейки аннулированы.</p></div>
-        <div class="actions"><button class="btn btn-ghost" id="b-ok">Эх, ладно</button></div>`;
+      modalBody.innerHTML = `<div class="modal-eyebrow">${esc(c.label)} · Не повезло</div><h2>Оба подарка сгорели</h2>
+        ${livesHtml(MAX_ATTEMPTS, MAX_ATTEMPTS)}
+        <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа. Оба подарка этой ячейки аннулированы.</p></div>
+        <div class="actions"><button class="btn btn-ghost" id="b-ok">Понятно</button></div>`;
       document.getElementById("b-ok").onclick = closeModal;
     }
   }
