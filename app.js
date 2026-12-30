@@ -698,11 +698,13 @@
             return;
           }
           btn.classList.add("busy");
+          const isFirstOpen = cellObj.status === "unopened";
+          if (isFirstOpen) btn.classList.add("opening");
           const statusEl = btn.querySelector(".cell-status");
           const oldStatus = statusEl ? statusEl.textContent : "";
-          if (statusEl) statusEl.textContent = "···";
+          if (statusEl && !isFirstOpen) statusEl.textContent = "···";
           try {
-            if (cellObj.status === "unopened") {
+            if (isFirstOpen) {
               let r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
               if (r.status === 403 && nowMs() >= cellObj.open_ts_ms) {
                 await new Promise((res) => setTimeout(res, 1500));
@@ -715,16 +717,18 @@
                 const cr = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/claim`, { method: "POST" });
                 if (cr.ok) cellObj = await cr.json();
               }
+              await preloadCellPhotos(cellObj);
               updCell(cellObj);
               renderRemoteGrid();
+            } else {
+              await preloadCellPhotos(cellObj);
             }
-            await preloadCellPhotos(cellObj);
             renderRemoteModal(cellObj);
             modalBackdrop.hidden = false;
           } catch {
             showToast("Слабый интернет, попробуй ещё раз");
           } finally {
-            btn.classList.remove("busy");
+            btn.classList.remove("busy", "opening");
             if (statusEl && btn.isConnected) statusEl.textContent = oldStatus;
           }
         };
