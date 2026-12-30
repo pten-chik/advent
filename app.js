@@ -416,9 +416,15 @@
           c.main_desc = document.getElementById("e-md").value.trim();
           c.main_photo = mainPhoto;
           if (cb.checked) {
-            c.bonus_question = document.getElementById("e-bq").value.trim();
+            const qVal = document.getElementById("e-bq").value.trim();
+            const ansArr = document.getElementById("e-ba").value.split(",").map((s) => s.trim()).filter(Boolean);
+            if (!qVal || !ansArr.length) {
+              showToast("Для ДОДЕП укажи вопрос и хотя бы один ответ");
+              return;
+            }
+            c.bonus_question = qVal;
             c.bonus_hint = document.getElementById("e-bh").value.trim();
-            c.bonus_answers = document.getElementById("e-ba").value.split(",").map((s) => s.trim()).filter(Boolean);
+            c.bonus_answers = ansArr;
             c.bonus_title = document.getElementById("e-bt").value.trim();
             c.bonus_desc = document.getElementById("e-bd").value.trim();
             c.bonus_photo = bonusPhoto;
@@ -676,10 +682,11 @@
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "burned") {
+        const errWord = max === 1 ? "ошибка" : (max >= 2 && max <= 4 ? "ошибки" : "ошибок");
         modalBody.innerHTML = `${eyebrowHtml(c.label, "Не повезло")}<h2>Оба подарка сгорели</h2>
           ${livesHtml(max, max)}
-          <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа. Оба подарка этой ячейки аннулированы.</p></div>
-          <div class="actions"><button class="btn btn-ghost" id="b-ok">Понятно</button></div>`;
+          <div class="gift-box burned"><div class="gift-box-title">${max} ${errWord} подряд</div><p class="gift-box-desc">Оба подарка этой ячейки аннулированы.</p></div>
+          <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       }
     }
