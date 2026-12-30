@@ -460,6 +460,16 @@ label.lbl {
 .feedback { min-height: 18px; font-size: 13px; color: var(--tg-danger); margin: 4px 0 8px; font-weight: 500; }
 .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 
+.cell.busy {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .gift-photo {
   display: block;
   width: 100%;
@@ -467,6 +477,7 @@ label.lbl {
   border-radius: 14px;
   margin: 0 0 12px;
   cursor: zoom-in;
+  transition: opacity 0.22s ease;
 }
 
 .upload-row {

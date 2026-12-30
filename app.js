@@ -51,11 +51,17 @@
     showToast._t = setTimeout(() => { toastEl.hidden = true; }, 2600);
   };
 
-  const apiFetch = (path, opts = {}) => {
+  const apiFetch = async (path, opts = {}) => {
     const headers = Object.assign({}, opts.headers || {});
     const tok = localStorage.getItem(SESSION_KEY);
     if (tok) headers["Authorization"] = `Bearer ${tok}`;
-    return fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers, credentials: "include" }));
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      return await fetch(`${API_BASE}${path}`, Object.assign({}, opts, { headers, credentials: "include", signal: ctrl.signal }));
+    } finally {
+      clearTimeout(t);
+    }
   };
 
   async function tryTelegramAutoAuth() {
@@ -89,7 +95,7 @@
       const done = () => resolve();
       img.onload = done;
       img.onerror = done;
-      setTimeout(done, 2500);
+      setTimeout(done, 1200);
       img.src = url;
     });
   };
@@ -683,6 +689,7 @@
         btn.className = `cell ${v.cls}`;
         btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status" data-cd="${c.position}">${st}</span>`;
         btn.onclick = async () => {
+          if (btn.classList.contains("busy")) return;
           let cellObj = c;
           const isNowUnlocked = adv.demo_mode || nowMs() >= cellObj.open_ts_ms;
           if (!isNowUnlocked) {
@@ -690,26 +697,36 @@
             showToast(`Откроется через ${fmt(cellObj.open_ts_ms - nowMs())}`);
             return;
           }
-          if (cellObj.status === "unopened") {
-            let r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
-            if (r.status === 403 && nowMs() >= cellObj.open_ts_ms) {
-              await new Promise((res) => setTimeout(res, 1500));
-              r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
+          btn.classList.add("busy");
+          const statusEl = btn.querySelector(".cell-status");
+          const oldStatus = statusEl ? statusEl.textContent : "";
+          if (statusEl) statusEl.textContent = "···";
+          try {
+            if (cellObj.status === "unopened") {
+              let r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
+              if (r.status === 403 && nowMs() >= cellObj.open_ts_ms) {
+                await new Promise((res) => setTimeout(res, 1500));
+                r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
+              }
+              if (!r.ok) { showToast("Подожди секунду и нажми ещё раз"); return; }
+              cellObj = await r.json();
+              const hasB = !!(cellObj.has_bonus && cellObj.bonus_meta && cellObj.bonus_meta.question);
+              if (!hasB && cellObj.status === "opened") {
+                const cr = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/claim`, { method: "POST" });
+                if (cr.ok) cellObj = await cr.json();
+              }
+              updCell(cellObj);
+              renderRemoteGrid();
             }
-            if (!r.ok) { showToast("Подожди секунду и нажми ещё раз"); return; }
-            cellObj = await r.json();
-            // If cell has no bonus (ДОДЕП), claim it immediately so there's no redundant step
-            const hasB = !!(cellObj.has_bonus && cellObj.bonus_meta && cellObj.bonus_meta.question);
-            if (!hasB && cellObj.status === "opened") {
-              const cr = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/claim`, { method: "POST" });
-              if (cr.ok) cellObj = await cr.json();
-            }
-            updCell(cellObj);
-            renderRemoteGrid();
+            await preloadCellPhotos(cellObj);
+            renderRemoteModal(cellObj);
+            modalBackdrop.hidden = false;
+          } catch {
+            showToast("Слабый интернет, попробуй ещё раз");
+          } finally {
+            btn.classList.remove("busy");
+            if (statusEl && btn.isConnected) statusEl.textContent = oldStatus;
           }
-          await preloadCellPhotos(cellObj);
-          renderRemoteModal(cellObj);
-          modalBackdrop.hidden = false;
         };
         gridEl.appendChild(btn);
       }
@@ -788,27 +805,51 @@
             <button class="btn ${hasB ? "btn-gold" : "btn-ghost"}" id="b-claim">${hasB ? "Забрать безопасно" : "Закрыть"}</button>
           </div>`;
         const bRisk = document.getElementById("b-risk");
-        if (bRisk) bRisk.onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/risk`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); renderRemoteModal(c); };
-        document.getElementById("b-claim").onclick = async () => {
-          const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/claim`, { method: "POST" });
-          c = await r.json(); updCell(c); renderRemoteGrid();
-          if (hasB) renderRemoteModal(c); else closeModal();
+        const bClaim = document.getElementById("b-claim");
+        if (bRisk) bRisk.onclick = async () => {
+          bRisk.disabled = true; bClaim.disabled = true;
+          try {
+            const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/risk`, { method: "POST" });
+            if (!r.ok) throw new Error();
+            c = await r.json(); updCell(c); renderRemoteGrid(); renderRemoteModal(c);
+          } catch { bRisk.disabled = false; bClaim.disabled = false; showToast("Слабый интернет, попробуй ещё раз"); }
+        };
+        bClaim.onclick = async () => {
+          if (bRisk) bRisk.disabled = true; bClaim.disabled = true;
+          try {
+            const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/claim`, { method: "POST" });
+            if (!r.ok) throw new Error();
+            c = await r.json(); updCell(c); renderRemoteGrid();
+            if (hasB) renderRemoteModal(c); else closeModal();
+          } catch { if (bRisk) bRisk.disabled = false; bClaim.disabled = false; showToast("Слабый интернет, попробуй ещё раз"); }
         };
       } else if (c.status === "risking") {
         modalBody.innerHTML = `${eyebrowHtml(c.label, "Удвоение")}${livesHtml(c.attempts_used, max)}
           <div class="question">${esc(c.bonus_meta.question)}</div>${c.bonus_meta.hint ? `<div class="hint">${esc(c.bonus_meta.hint)}</div>` : ""}
           <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
           <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
-        const inp = document.getElementById("ans"); setTimeout(() => inp.focus(), 50);
+        const inp = document.getElementById("ans");
+        const subBtn = document.getElementById("b-sub");
+        setTimeout(() => inp.focus(), 50);
         const submit = async () => {
-          if (!inp.value.trim()) return;
-          const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: inp.value }) });
-          const d = await r.json(); c = d.cell; updCell(c); renderRemoteGrid();
-          if (d.correct) { await preloadCellPhotos(c); renderRemoteModal(c); }
-          else if (c.status === "burned") renderRemoteModal(c);
-          else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderRemoteModal(c, `Неправильно. Осталось попыток: ${max - c.attempts_used}`); }
+          if (!inp.value.trim() || subBtn.disabled) return;
+          subBtn.disabled = true;
+          const oldTxt = subBtn.textContent;
+          subBtn.textContent = "Проверяем...";
+          try {
+            const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: inp.value }) });
+            if (!r.ok) throw new Error();
+            const d = await r.json(); c = d.cell; updCell(c); renderRemoteGrid();
+            if (d.correct) { await preloadCellPhotos(c); renderRemoteModal(c); }
+            else if (c.status === "burned") renderRemoteModal(c);
+            else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderRemoteModal(c, `Неправильно. Осталось попыток: ${max - c.attempts_used}`); }
+          } catch {
+            subBtn.disabled = false;
+            subBtn.textContent = oldTxt;
+            showToast("Слабый интернет, попробуй ещё раз");
+          }
         };
-        document.getElementById("b-sub").onclick = submit;
+        subBtn.onclick = submit;
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
       } else if (c.status === "claimed") {
         const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
