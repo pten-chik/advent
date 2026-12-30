@@ -192,12 +192,28 @@
         await apiFetch("/api/auth/logout", { method: "POST" });
         renderLogin();
       };
+      const giftedList = data.gifted || [];
+      const giftedHtml = giftedList.length ? `
+        <div style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:var(--tg-hint); margin:16px 4px 8px;">Подаренные мне</div>
+        ${giftedList.map((g) => `
+          <div class="panel">
+            <div class="row-between">
+              <div>
+                <div style="font-size:17px; font-weight:600;">${esc(g.title)}</div>
+                <div style="font-size:12px; color:var(--tg-hint); margin-top:3px;">Получено: <b>${g.won}</b> из ${g.total_cells}</div>
+              </div>
+              <a class="btn btn-dodep btn-sm" href="${cleanBase}?id=${g.slug}">Открыть</a>
+            </div>
+          </div>
+        `).join("")}
+        <div style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:var(--tg-hint); margin:16px 4px 8px;">Созданные мной</div>
+      ` : "";
       const list = document.getElementById("adv-list");
       if (!data.advents.length) {
-        list.innerHTML = `<div class="panel" style="text-align:center;font-weight:700;">Пока нет адвентов. Нажми «Новый».</div>`;
+        list.innerHTML = `${giftedHtml}<div class="panel" style="text-align:center;font-weight:700;">Пока нет своих адвентов. Нажми «Новый».</div>`;
         return;
       }
-      list.innerHTML = data.advents.map((a) => {
+      list.innerHTML = giftedHtml + data.advents.map((a) => {
         const tgInvite = `https://t.me/${BOT_USERNAME}?start=gift_${a.slug}`;
         const previewUrl = `${cleanBase}?id=${a.slug}&from=admin`;
         return `
@@ -845,6 +861,14 @@
       timeOffset = adv.server_time_ms - Date.now();
       document.title = adv.title;
       renderRemoteGrid();
+      // Subtle, unobtrusive link to author dashboard / gifted list
+      if (!document.getElementById("subtle-admin-link")) {
+        const nav = document.createElement("div");
+        nav.id = "subtle-admin-link";
+        nav.style.cssText = "text-align:center; margin-top:26px;";
+        nav.innerHTML = `<a href="${cleanBase}?view=admin" style="font-size:12.5px; font-weight:500; color:var(--tg-hint); text-decoration:none; opacity:0.78;">Создать свой адвент</a>`;
+        document.getElementById("advent-root").appendChild(nav);
+      }
       setInterval(() => {
         let need = false;
         for (const c of adv.cells) {
@@ -864,19 +888,29 @@
   // MODE 3: CLEAN LANDING (auto-opens dashboard if logged in)
   // =========================================================
   (async () => {
+    const goSmart = async () => {
+      try {
+        const mr = await apiFetch("/api/my/advents");
+        if (mr.ok) {
+          const md = await mr.json();
+          if (md.gifted && md.gifted.length > 0) {
+            window.location.replace(`${cleanBase}?id=${md.gifted[0].slug}`);
+            return true;
+          }
+          window.location.replace(`${cleanBase}?view=admin`);
+          return true;
+        }
+      } catch {}
+      return false;
+    };
+
     const tgUser = await tryTelegramAutoAuth();
-    if (tgUser) {
-      window.location.replace(`${cleanBase}?view=admin`);
-      return;
-    }
+    if (tgUser && (await goSmart())) return;
     try {
       const r = await apiFetch("/api/me");
       if (r.ok) {
         const d = await r.json();
-        if (d.user) {
-          window.location.replace(`${cleanBase}?view=admin`);
-          return;
-        }
+        if (d.user && (await goSmart())) return;
       }
     } catch {}
 
