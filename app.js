@@ -298,8 +298,10 @@
               <input id="s-demo" type="checkbox" ${adv.demo_mode ? "checked" : ""} />
               Режим теста (все ячейки открыты)
             </label>
+            ${adv.has_recipient ? `<div class="gift-box no-photo" style="margin-top:10px;"><div class="gift-box-title">Получатель: ${esc(adv.recipient_name || "привязан")}</div><div class="gift-box-desc">Приватная ссылка привязана к этому аккаунту Telegram.</div></div>` : ""}
             <div class="actions" style="margin-top:14px;">
               <button id="s-save" class="btn btn-dodep">Сохранить</button>
+              ${adv.has_recipient ? `<button id="s-unlink" class="btn btn-ghost">Отвязать получателя</button>` : ""}
               <button id="s-reset" class="btn btn-danger">Сбросить прогресс</button>
             </div>
           </div>
@@ -312,6 +314,17 @@
           adv.demo_mode = document.getElementById("s-demo").checked;
           if (await saveAdventToServer()) { closeModal(); drawEditor(); }
         };
+        const unlinkBtn = document.getElementById("s-unlink");
+        if (unlinkBtn) {
+          unlinkBtn.onclick = async () => {
+            if (!confirm("Отвязать текущего получателя? После этого ссылку сможет активировать другой аккаунт.")) return;
+            await apiFetch(`/api/my/advents/${slug}/unlink`, { method: "POST" });
+            adv.has_recipient = false;
+            adv.recipient_name = null;
+            showToast("Получатель отвязан");
+            openSettingsModal();
+          };
+        }
         document.getElementById("s-reset").onclick = async () => {
           if (!confirm("Сбросить весь прогресс?")) return;
           await apiFetch(`/api/my/advents/${slug}/reset`, { method: "POST" });
@@ -326,10 +339,21 @@
         modalBody.innerHTML = `
           <div class="modal-left">
             ${eyebrowHtml(`Ячейка ${idx + 1}`, "Редактор")}
-            <div class="grid-2">
-              <div><label class="lbl">Подпись</label><input id="e-label" class="input" value="${esc(c.label)}" /></div>
-              <div><label class="lbl">Когда откроется</label><input id="e-open" type="datetime-local" class="input" value="${isoToLocal(c.open_at)}" /></div>
+            <div class="row-between" style="margin-bottom:8px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span id="e-label-view" style="font-size:17px; font-weight:600; color:var(--tg-text);">${esc(c.label)}</span>
+                <button id="e-label-edit" type="button" title="Переименовать" style="border:none; background:var(--tg-accent-tint); color:var(--tg-accent); width:26px; height:26px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; padding:0;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                </button>
+              </div>
+              <div class="row" style="gap:6px;">
+                ${idx > 0 ? `<button id="e-left" type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 9px;" title="Сдвинуть левее">←</button>` : ""}
+                ${idx < adv.cells.length - 1 ? `<button id="e-right" type="button" class="btn btn-ghost btn-sm" style="height:28px; padding:0 9px;" title="Сдвинуть правее">→</button>` : ""}
+              </div>
             </div>
+            <input id="e-label" class="input" value="${esc(c.label)}" hidden style="margin-bottom:8px;" />
+            <label class="lbl">Когда откроется</label>
+            <input id="e-open" type="datetime-local" class="input" value="${isoToLocal(c.open_at)}" />
             <label class="lbl">Подарок</label>
             <input id="e-mt" class="input" value="${esc(c.main_title)}" placeholder="Например: Кофе и круассан" />
             <label class="lbl">Описание</label>
@@ -381,6 +405,34 @@
         const cb = document.getElementById("e-has-bonus");
         const box = document.getElementById("e-bonus-box");
         cb.onchange = () => { box.hidden = !cb.checked; };
+
+        // Optional inline label rename via pencil button
+        const lblView = document.getElementById("e-label-view");
+        const lblInp = document.getElementById("e-label");
+        const lblBtn = document.getElementById("e-label-edit");
+        lblBtn.onclick = () => {
+          lblInp.hidden = false;
+          lblView.hidden = true;
+          lblBtn.hidden = true;
+          lblInp.focus();
+          lblInp.select();
+        };
+
+        // Reorder left / right
+        const moveLeft = document.getElementById("e-left");
+        if (moveLeft) {
+          moveLeft.onclick = async () => {
+            [adv.cells[idx - 1], adv.cells[idx]] = [adv.cells[idx], adv.cells[idx - 1]];
+            if (await saveAdventToServer()) { drawEditor(); openCellModal(idx - 1); }
+          };
+        }
+        const moveRight = document.getElementById("e-right");
+        if (moveRight) {
+          moveRight.onclick = async () => {
+            [adv.cells[idx], adv.cells[idx + 1]] = [adv.cells[idx + 1], adv.cells[idx]];
+            if (await saveAdventToServer()) { drawEditor(); openCellModal(idx + 1); }
+          };
+        }
 
         let mainPhoto = c.main_photo || "";
         let bonusPhoto = c.bonus_photo || "";
@@ -633,6 +685,61 @@
       if (elR) elR.textContent = burned;
     }
 
+    function renderSandboxGrid(normPrev) {
+      gridEl.innerHTML = "";
+      for (const c of adv.cells) {
+        const v = cellVisual(c.status, true, c.position);
+        const st = c.status === "risking" ? `Попыток: ${adv.max_attempts - c.attempts_used}` : v.text;
+        const btn = document.createElement("button");
+        btn.className = `cell ${v.cls}`;
+        btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status">${st}</span>`;
+        btn.onclick = () => {
+          if (c.status === "unopened") {
+            c.status = c.has_bonus ? "opened" : "claimed";
+            renderSandboxGrid(normPrev);
+          }
+          renderSandboxModal(c, "", normPrev);
+          modalBackdrop.hidden = false;
+        };
+        gridEl.appendChild(btn);
+      }
+    }
+
+    function renderSandboxModal(c, fb, normPrev) {
+      const max = adv.max_attempts;
+      if (c.status === "opened") {
+        const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
+          ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
+          <div class="actions">
+            <button class="btn btn-dodep" id="b-risk">ДОДЕП</button>
+            <button class="btn btn-gold" id="b-claim">Забрать безопасно</button>
+          </div>`;
+        document.getElementById("b-risk").onclick = () => { c.status = "risking"; renderSandboxGrid(normPrev); renderSandboxModal(c, "", normPrev); };
+        document.getElementById("b-claim").onclick = () => { c.status = "claimed"; renderSandboxGrid(normPrev); renderSandboxModal(c, "", normPrev); };
+      } else if (c.status === "risking") {
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "ДОДЕП")}${livesHtml(c.attempts_used, max)}
+          <div class="question">${esc(c.bonus_meta.question)}</div>${c.bonus_meta.hint ? `<div class="hint">${esc(c.bonus_meta.hint)}</div>` : ""}
+          <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
+          <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
+        const inp = document.getElementById("ans"); setTimeout(() => inp.focus(), 50);
+        const submit = () => {
+          const val = normPrev(inp.value);
+          if (!val) return;
+          if (c._answers.includes(val)) { c.status = "bonus_won"; renderSandboxGrid(normPrev); renderSandboxModal(c, "", normPrev); }
+          else {
+            c.attempts_used += 1;
+            if (c.attempts_used >= max) { c.status = "burned"; renderSandboxGrid(normPrev); renderSandboxModal(c, "", normPrev); }
+            else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderSandboxGrid(normPrev); renderSandboxModal(c, `Неправильно. Осталось попыток: ${max - c.attempts_used}`, normPrev); }
+          }
+        };
+        document.getElementById("b-sub").onclick = submit;
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+      } else {
+        renderRemoteModal(c, fb);
+      }
+    }
+
     function renderRemoteModal(c, fb = "") {
       const max = adv.max_attempts;
       if (c.status === "opened") {
@@ -693,6 +800,44 @@
 
     (async () => {
       await tryTelegramAutoAuth();
+      if (fromAdmin) {
+        // Pure sandbox preview: never writes to live progress or sends TG notifications
+        const pr = await apiFetch(`/api/my/advents/${slugParam}`);
+        if (pr.ok) {
+          const raw = await pr.json();
+          const normPrev = (s) => (s || "").trim().toLowerCase().replace(/ё/g, "е").replace(/[^\w\s]/g, "").replace(/\s+/g, " ").trim();
+          adv = {
+            slug: raw.slug,
+            title: raw.title,
+            subtitle: raw.subtitle,
+            demo_mode: true,
+            max_attempts: raw.max_attempts || 3,
+            cells: raw.cells.map((c) => {
+              const hasB = !!(c.bonus_question && c.bonus_question.trim() && (c.bonus_answers || []).length && ((c.bonus_title || "").trim() || (c.bonus_photo || "").trim()));
+              return {
+                position: c.position,
+                label: c.label,
+                open_at: c.open_at,
+                open_ts_ms: new Date(c.open_at).getTime(),
+                unlocked: true,
+                status: "unopened",
+                attempts_used: 0,
+                main_gift: { title: c.main_title, description: c.main_desc, photo: c.main_photo || "" },
+                has_bonus: hasB,
+                bonus_meta: hasB ? { question: c.bonus_question, hint: c.bonus_hint } : null,
+                bonus_gift: { title: c.bonus_title, description: c.bonus_desc, photo: c.bonus_photo || "" },
+                _answers: (c.bonus_answers || []).map(normPrev),
+              };
+            }),
+          };
+          const tag = document.querySelector(".preview-tag");
+          if (tag) tag.textContent = "Песочница · не сохраняется";
+          document.title = adv.title;
+          renderSandboxGrid(normPrev);
+          return;
+        }
+      }
+
       const r = await apiFetch(`/api/advent/${slugParam}`);
       if (r.status === 403) { gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;font-weight:700;">Этот адвент приватный. Открой его через @${BOT_USERNAME}.</div>`; return; }
       if (!r.ok) { gridEl.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;font-weight:700;">Адвент не найден</div>`; return; }
