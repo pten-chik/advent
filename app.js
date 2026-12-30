@@ -709,104 +709,23 @@
   }
 
   // =========================================================
-  // MODE 3: STATIC DEMO FROM config.js
+  // MODE 3: CLEAN LANDING (no ?id and no ?view=admin)
   // =========================================================
-  const cfg = window.ADVENT_CONFIG;
-  const STORAGE_KEY = "advent_9_cells_state_v1";
-  const MAX_ATTEMPTS = cfg.MAX_ATTEMPTS || 3;
-  if (params.get("reset") === "1") {
-    localStorage.removeItem(STORAGE_KEY);
-    params.delete("reset");
-    window.history.replaceState({}, "", window.location.pathname + (params.toString() ? "?" + params.toString() : ""));
-  }
-  let state = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch { return {}; } })();
-  const saveState = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  const getCS = (id) => (state[id] ||= { status: "unopened", attemptsUsed: 0 });
-  const isUnl = (c) => cfg.DEMO_MODE || Date.now() >= new Date(c.openAt).getTime();
-  const norm = (s) => (s || "").trim().toLowerCase().replace(/ё/g, "е");
-
-  function renderLocalGrid() {
-    gridEl.innerHTML = "";
-    let won = 0, bonus = 0, burned = 0;
-    for (const c of cfg.cells) {
-      const cs = getCS(c.id);
-      if (cs.status === "claimed" || cs.status === "bonus_won") won++;
-      if (cs.status === "bonus_won") bonus++;
-      if (cs.status === "burned") burned++;
-      const unlocked = isUnl(c);
-      const v = cellVisual(cs.status, unlocked, c.id);
-      const st = v.cls === "locked" ? fmt(new Date(c.openAt).getTime() - Date.now())
-        : (cs.status === "risking" ? `Попыток: ${MAX_ATTEMPTS - cs.attemptsUsed}` : v.text);
-      const btn = document.createElement("button");
-      btn.className = `cell ${v.cls}`;
-      btn.innerHTML = `<span class="cell-day">${esc(c.label)}</span><span class="cell-mark">${v.mark}</span><span class="cell-status" data-cd="${c.id}">${st}</span>`;
-      btn.onclick = () => {
-        const isNowUnlocked = isUnl(c);
-        if (!isNowUnlocked) { btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake"); showToast(`Откроется ${c.displayDate}`); return; }
-        if (cs.status === "unopened") { cs.status = "opened"; saveState(); renderLocalGrid(); launchConfetti(45); }
-        renderLocalModal(c); modalBackdrop.hidden = false;
-      };
-      gridEl.appendChild(btn);
-    }
-    const elW2 = document.getElementById("stat-won");
-    const elB2 = document.getElementById("stat-bonus");
-    const elR2 = document.getElementById("stat-burned");
-    if (elW2) elW2.textContent = won;
-    if (elB2) elB2.textContent = bonus;
-    if (elR2) elR2.textContent = burned;
-  }
-
-  function renderLocalModal(c, fb = "") {
-    const cs = getCS(c.id);
-    if (cs.status === "opened") {
-      modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
-        <h2>${esc(c.mainGift.title)}</h2><p>${esc(c.mainGift.description)}</p>
-        <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП</button><button class="btn btn-gold" id="b-claim">Забрать безопасно</button></div>`;
-      document.getElementById("b-risk").onclick = () => { cs.status = "risking"; saveState(); renderLocalGrid(); renderLocalModal(c); };
-      document.getElementById("b-claim").onclick = () => { cs.status = "claimed"; saveState(); renderLocalGrid(); launchConfetti(60); renderLocalModal(c); };
-    } else if (cs.status === "risking") {
-      modalBody.innerHTML = `${eyebrowHtml(c.label, "ДОДЕП")}${livesHtml(cs.attemptsUsed, MAX_ATTEMPTS)}
-        <div class="question">${esc(c.bonus.question)}</div>${c.bonus.hint ? `<div class="hint">${esc(c.bonus.hint)}</div>` : ""}
-        <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
-        <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
-      const inp = document.getElementById("ans"); setTimeout(() => inp.focus(), 50);
-      const submit = () => {
-        if (!norm(inp.value)) return;
-        if (c.bonus.answers.map(norm).includes(norm(inp.value))) { cs.status = "bonus_won"; saveState(); renderLocalGrid(); launchConfetti(140); renderLocalModal(c); }
-        else { cs.attemptsUsed++; saveState(); renderLocalGrid(); if (cs.attemptsUsed >= MAX_ATTEMPTS) { cs.status = "burned"; saveState(); renderLocalGrid(); renderLocalModal(c); } else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderLocalModal(c, `Неправильно. Осталось попыток: ${MAX_ATTEMPTS - cs.attemptsUsed}`); } }
-      };
-      document.getElementById("b-sub").onclick = submit;
-      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
-    } else if (cs.status === "claimed") {
-      modalBody.innerHTML = `${eyebrowHtml(c.label, "Сохранено")}<h2>Подарок сохранён</h2>
-        <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
-        <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
-      document.getElementById("b-ok").onclick = closeModal;
-    } else if (cs.status === "bonus_won") {
-      modalBody.innerHTML = `${eyebrowHtml(c.label, "Джекпот")}<h2>Ты угадала</h2><p>Оба подарка твои.</p>
-        <div class="gift-box"><div class="gift-box-title">${esc(c.mainGift.title)}</div><p class="gift-box-desc">${esc(c.mainGift.description)}</p></div>
-        <div class="gift-box bonus"><div class="gift-box-title">${esc(c.bonus.gift.title)}</div><p class="gift-box-desc">${esc(c.bonus.gift.description)}</p></div>
-        <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
-      document.getElementById("b-ok").onclick = closeModal;
-    } else if (cs.status === "burned") {
-      modalBody.innerHTML = `${eyebrowHtml(c.label, "Не повезло")}<h2>Оба подарка сгорели</h2>
-        ${livesHtml(MAX_ATTEMPTS, MAX_ATTEMPTS)}
-        <div class="gift-box burned"><div class="gift-box-title">3 ошибки подряд</div><p class="gift-box-desc">Таковы правила додепа. Оба подарка этой ячейки аннулированы.</p></div>
-        <div class="actions"><button class="btn btn-ghost" id="b-ok">Понятно</button></div>`;
-      document.getElementById("b-ok").onclick = closeModal;
-    }
-  }
-
-  renderLocalGrid();
-  setInterval(() => {
-    let need = false;
-    for (const c of cfg.cells) {
-      if (getCS(c.id).status !== "unopened") continue;
-      const el = document.querySelector(`[data-cd="${c.id}"]`);
-      if (!el) continue;
-      if (isUnl(c)) { if (el.closest(".cell")?.classList.contains("locked")) need = true; }
-      else el.textContent = fmt(new Date(c.openAt).getTime() - Date.now());
-    }
-    if (need) renderLocalGrid();
-  }, 1000);
+  document.getElementById("advent-root").hidden = true;
+  const landRoot = document.getElementById("admin-root");
+  landRoot.hidden = false;
+  landRoot.innerHTML = `
+    <div style="min-height: 76vh; display: flex; align-items: center; justify-content: center;">
+      <div class="panel" style="width: 100%; text-align: center; padding: 28px 20px;">
+        <h1 style="margin: 0 0 8px;">Адвент</h1>
+        <p style="margin: 0 0 22px; font-size: 15px; line-height: 1.45; color: var(--tg-hint);">
+          Создай приватный адвент с таймером,<br/>фото-подарками и игрой ДОДЕП.
+        </p>
+        <div class="actions">
+          <a class="btn btn-dodep" href="${cleanBase}?view=admin">Создать свой адвент</a>
+          <a class="btn btn-ghost" href="https://t.me/${BOT_USERNAME}" target="_blank" rel="noopener">Открыть в @${BOT_USERNAME}</a>
+        </div>
+      </div>
+    </div>
+  `;
 })();
