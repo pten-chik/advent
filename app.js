@@ -82,6 +82,25 @@
   // Confetti disabled
   const launchConfetti = () => {};
 
+  const preloadImage = (url) => {
+    if (!url) return Promise.resolve();
+    return new Promise((resolve) => {
+      const img = new Image();
+      const done = () => resolve();
+      img.onload = done;
+      img.onerror = done;
+      setTimeout(done, 2500);
+      img.src = url;
+    });
+  };
+
+  const preloadCellPhotos = (c) => {
+    const urls = [];
+    if (c && c.main_gift && c.main_gift.photo) urls.push(`${API_BASE}${c.main_gift.photo}`);
+    if (c && c.bonus_gift && c.bonus_gift.photo) urls.push(`${API_BASE}${c.bonus_gift.photo}`);
+    return Promise.all(urls.map(preloadImage));
+  };
+
   const eyebrowHtml = (left, right) =>
     `<div class="modal-eyebrow"><span class="l">${esc(left)}</span><span class="r">${esc(right)}</span></div>`;
 
@@ -688,6 +707,7 @@
             updCell(cellObj);
             renderRemoteGrid();
           }
+          await preloadCellPhotos(cellObj);
           renderRemoteModal(cellObj);
           modalBackdrop.hidden = false;
         };
@@ -784,7 +804,7 @@
           if (!inp.value.trim()) return;
           const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: inp.value }) });
           const d = await r.json(); c = d.cell; updCell(c); renderRemoteGrid();
-          if (d.correct) { launchConfetti(140); renderRemoteModal(c); }
+          if (d.correct) { await preloadCellPhotos(c); renderRemoteModal(c); }
           else if (c.status === "burned") renderRemoteModal(c);
           else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderRemoteModal(c, `Неправильно. Осталось попыток: ${max - c.attempts_used}`); }
         };
@@ -861,6 +881,8 @@
       timeOffset = adv.server_time_ms - Date.now();
       document.title = adv.title;
       renderRemoteGrid();
+      // Silently warm browser cache for already-opened cell photos (zero flash on tap)
+      adv.cells.forEach((c) => { if (c.status !== "unopened") preloadCellPhotos(c); });
       // Subtle, unobtrusive link to author dashboard / gifted list
       if (!document.getElementById("subtle-admin-link")) {
         const nav = document.createElement("div");
