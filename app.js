@@ -697,14 +697,10 @@
             showToast(`Откроется через ${fmt(cellObj.open_ts_ms - nowMs())}`);
             return;
           }
-          btn.classList.add("busy");
           const isFirstOpen = cellObj.status === "unopened";
-          if (isFirstOpen) btn.classList.add("opening");
-          const statusEl = btn.querySelector(".cell-status");
-          const oldStatus = statusEl ? statusEl.textContent : "";
-          if (statusEl && !isFirstOpen) statusEl.textContent = "···";
-          try {
-            if (isFirstOpen) {
+          if (isFirstOpen) {
+            btn.classList.add("busy", "opening");
+            try {
               let r = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/open`, { method: "POST" });
               if (r.status === 403 && nowMs() >= cellObj.open_ts_ms) {
                 await new Promise((res) => setTimeout(res, 1500));
@@ -714,22 +710,23 @@
               cellObj = await r.json();
               const hasB = !!(cellObj.has_bonus && cellObj.bonus_meta && cellObj.bonus_meta.question);
               if (!hasB && cellObj.status === "opened") {
-                const cr = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/claim`, { method: "POST" });
-                if (cr.ok) cellObj = await cr.json();
+                // Optimistically show as claimed immediately; sync to server in background
+                cellObj.status = "claimed";
+                apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/claim`, { method: "POST" }).catch(() => {});
               }
-              await preloadCellPhotos(cellObj);
               updCell(cellObj);
               renderRemoteGrid();
-            } else {
-              await preloadCellPhotos(cellObj);
+              renderRemoteModal(cellObj);
+              modalBackdrop.hidden = false;
+            } catch {
+              showToast("Слабый интернет, попробуй ещё раз");
+            } finally {
+              btn.classList.remove("busy", "opening");
             }
+          } else {
+            // Instant 0ms open for already-opened cells
             renderRemoteModal(cellObj);
             modalBackdrop.hidden = false;
-          } catch {
-            showToast("Слабый интернет, попробуй ещё раз");
-          } finally {
-            btn.classList.remove("busy", "opening");
-            if (statusEl && btn.isConnected) statusEl.textContent = oldStatus;
           }
         };
         gridEl.appendChild(btn);
@@ -844,7 +841,7 @@
             const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answer: inp.value }) });
             if (!r.ok) throw new Error();
             const d = await r.json(); c = d.cell; updCell(c); renderRemoteGrid();
-            if (d.correct) { await preloadCellPhotos(c); renderRemoteModal(c); }
+            if (d.correct) { renderRemoteModal(c); }
             else if (c.status === "burned") renderRemoteModal(c);
             else { modalEl.classList.remove("shake"); void modalEl.offsetWidth; modalEl.classList.add("shake"); renderRemoteModal(c, `Неправильно. Осталось попыток: ${max - c.attempts_used}`); }
           } catch {
