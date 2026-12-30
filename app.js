@@ -219,7 +219,7 @@
       };
       const giftedList = data.gifted || [];
       const giftedHtml = giftedList.length ? `
-        <div style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:var(--tg-hint); margin:16px 4px 8px;">Подаренные мне</div>
+        <div style="font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:var(--tg-hint); margin:16px 4px 8px;">Доступные мне</div>
         ${giftedList.map((g) => `
           <div class="panel">
             <div class="row-between">
@@ -254,7 +254,7 @@
               <div class="row">
                 <button class="btn btn-dodep btn-sm" data-edit="${a.slug}">Править</button>
                 <a class="btn btn-ghost btn-sm" href="${previewUrl}">Превью</a>
-                <button class="btn btn-tg btn-sm" data-copy="${tgInvite}">Подарить</button>
+                <button class="btn btn-tg btn-sm" data-copy="${tgInvite}">Поделиться</button>
                 <button class="btn btn-danger btn-sm" data-del="${a.slug}">Удалить</button>
               </div>
             </div>
@@ -395,11 +395,11 @@
             <input id="e-label" class="input" value="${esc(c.label)}" hidden style="margin-bottom:8px;" />
             <label class="lbl">Когда откроется</label>
             <input id="e-open" type="datetime-local" class="input" value="${isoToLocal(c.open_at)}" />
-            <label class="lbl">Подарок</label>
-            <input id="e-mt" class="input" value="${esc(c.main_title)}" placeholder="Например: Кофе и круассан" />
+            <label class="lbl">Содержимое ячейки</label>
+            <input id="e-mt" class="input" value="${esc(c.main_title)}" placeholder="Название" />
             <label class="lbl">Описание</label>
-            <textarea id="e-md" class="textarea" placeholder="Пара слов о подарке">${esc(c.main_desc)}</textarea>
-            <label class="lbl">Фото подарка (необязательно)</label>
+            <textarea id="e-md" class="textarea" placeholder="Пара слов о содержимом">${esc(c.main_desc)}</textarea>
+            <label class="lbl">Фото (необязательно)</label>
             <div class="upload-row">
               <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
                 Загрузить фото
@@ -411,7 +411,7 @@
 
             <label class="toggle-row">
               <input id="e-has-bonus" type="checkbox" ${hasBonus ? "checked" : ""} />
-              Добавить второй подарок (рискнуть и удвоить)
+              Добавить доп. содержимое (рискнуть и удвоить)
             </label>
 
             <div id="e-bonus-box" ${hasBonus ? "" : "hidden"}>
@@ -421,11 +421,11 @@
                 <div><label class="lbl">Подсказка</label><input id="e-bh" class="input" value="${esc(c.bonus_hint)}" /></div>
                 <div><label class="lbl">Ответы (через запятую)</label><input id="e-ba" class="input" value="${esc((c.bonus_answers || []).join(", "))}" /></div>
               </div>
-              <label class="lbl">Доп. подарок</label>
-              <input id="e-bt" class="input" value="${esc(c.bonus_title)}" placeholder="Коробка десертов" />
-              <label class="lbl">Описание доп. подарка</label>
+              <label class="lbl">Доп. содержимое</label>
+              <input id="e-bt" class="input" value="${esc(c.bonus_title)}" placeholder="Название" />
+              <label class="lbl">Описание доп. содержимого</label>
               <textarea id="e-bd" class="textarea">${esc(c.bonus_desc)}</textarea>
-              <label class="lbl">Фото доп. подарка (необязательно)</label>
+              <label class="lbl">Фото доп. содержимого (необязательно)</label>
               <div class="upload-row">
                 <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
                   Загрузить фото
@@ -544,12 +544,12 @@
             <div class="row">
               <button id="btn-settings" class="btn btn-ghost btn-sm">Настройки</button>
               <a class="btn btn-ghost btn-sm" href="${previewUrl}">Превью</a>
-              <button id="btn-copy" class="btn btn-tg btn-sm">Подарить</button>
+              <button id="btn-copy" class="btn btn-tg btn-sm">Поделиться</button>
             </div>
           </div>
           <div style="text-align:center; margin-bottom:18px;">
             <div style="font-family:'Fredoka',sans-serif; font-size:24px; font-weight:700; color:var(--text);">${esc(adv.title)}</div>
-            <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">Нажми на ячейку, чтобы изменить подарок</div>
+            <div style="font-size:12.5px; color:var(--muted); margin-top:4px;">Нажми на ячейку, чтобы изменить содержимое</div>
           </div>
           <section class="grid" id="ed-grid"></section>
         `;
@@ -589,7 +589,7 @@
               label: `День ${n}`,
               open_at: nextDt.toISOString(),
               main_emoji: "",
-              main_title: "Новый подарок",
+              main_title: "Новая ячейка",
               main_desc: "",
               bonus_question: "",
               bonus_hint: "",
@@ -854,23 +854,23 @@
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
       } else if (c.status === "claimed") {
         const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
-        modalBody.innerHTML = `${eyebrowHtml(c.label, "Сохранено")}<h2>Подарок сохранён</h2>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Сохранено")}<h2>Содержимое сохранено</h2>
           ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "bonus_won") {
         const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
         const bUrl = c.bonus_gift && c.bonus_gift.photo ? `${API_BASE}${c.bonus_gift.photo}` : "";
-        modalBody.innerHTML = `${eyebrowHtml(c.label, "Удвоено")}<h2>Верный ответ</h2><p>Оба подарка твои.</p>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Удвоено")}<h2>Верный ответ</h2><p>Открыты обе части ячейки.</p>
           ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           ${giftCardHtml(c.bonus_gift.title, c.bonus_gift.description, bUrl)}
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       } else if (c.status === "burned") {
         const errWord = max === 1 ? "ошибка" : (max >= 2 && max <= 4 ? "ошибки" : "ошибок");
-        modalBody.innerHTML = `${eyebrowHtml(c.label, "Не повезло")}<h2>Оба подарка сгорели</h2>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Не повезло")}<h2>Содержимое сгорело</h2>
           ${livesHtml(max, max)}
-          <div class="gift-box burned"><div class="gift-box-title">${max} ${errWord} подряд</div><p class="gift-box-desc">Оба подарка этой ячейки аннулированы.</p></div>
+          <div class="gift-box burned"><div class="gift-box-title">${max} ${errWord} подряд</div><p class="gift-box-desc">Основное и дополнительное содержимое этой ячейки аннулировано.</p></div>
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
         document.getElementById("b-ok").onclick = closeModal;
       }
@@ -986,7 +986,7 @@
         <div class="panel" style="width: 100%; text-align: center; padding: 28px 20px;">
           <h1 style="margin: 0 0 8px;">Адвент</h1>
           <p style="margin: 0 0 22px; font-size: 15px; line-height: 1.45; color: var(--tg-hint);">
-            Создай приватный адвент с таймером,<br/>фото-подарками и шансом удвоить подарок.
+            Создай приватный адвент с таймером,<br/>фото и шансом удвоить содержимое ячейки.
           </p>
           <div class="actions">
             <a class="btn btn-dodep" href="${cleanBase}?view=admin">Создать свой адвент</a>
