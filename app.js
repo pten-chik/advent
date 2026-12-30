@@ -112,10 +112,11 @@
 
   const giftCardHtml = (title, desc, photoUrl = "") => {
     const safeUrl = photoUrl ? esc(photoUrl) : "";
+    const fullUrl = photoUrl ? esc(photoUrl.replace("/api/uploads/", "/api/uploads-full/")) : "";
     const bgLayers = safeUrl
       ? `<div class="gift-box-bg" style="background-image:url('${safeUrl}')"></div><div class="gift-box-veil"></div>`
       : "";
-    const imgHtml = safeUrl ? `<img class="gift-photo" src="${safeUrl}" alt="" />` : "";
+    const imgHtml = safeUrl ? `<img class="gift-photo" src="${safeUrl}" data-full="${fullUrl}" alt="" />` : "";
     return `
       <div class="gift-box${safeUrl ? "" : " no-photo"}">
         ${bgLayers}
@@ -639,8 +640,15 @@
   modalBody.addEventListener("click", (e) => {
     const img = e.target.closest(".gift-photo");
     if (img && img.src) {
+      // Show fast preview instantly, then swap seamlessly to full original if available
       lightboxImg.src = img.src;
       lightbox.hidden = false;
+      const fullUrl = img.dataset.full;
+      if (fullUrl && fullUrl !== img.src) {
+        const hi = new Image();
+        hi.onload = () => { if (!lightbox.hidden) lightboxImg.src = fullUrl; };
+        hi.src = fullUrl;
+      }
     }
   });
 
