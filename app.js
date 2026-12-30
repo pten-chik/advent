@@ -783,7 +783,7 @@
       } else if (c.status === "bonus_won") {
         const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
         const bUrl = c.bonus_gift && c.bonus_gift.photo ? `${API_BASE}${c.bonus_gift.photo}` : "";
-        modalBody.innerHTML = `${eyebrowHtml(c.label, "Удвоено")}<h2>Ты угадала</h2><p>Оба подарка твои.</p>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Удвоено")}<h2>Верный ответ</h2><p>Оба подарка твои.</p>
           ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           ${giftCardHtml(c.bonus_gift.title, c.bonus_gift.description, bUrl)}
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
