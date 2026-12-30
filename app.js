@@ -709,23 +709,41 @@
   }
 
   // =========================================================
-  // MODE 3: CLEAN LANDING (no ?id and no ?view=admin)
+  // MODE 3: CLEAN LANDING (auto-opens dashboard if logged in)
   // =========================================================
-  document.getElementById("advent-root").hidden = true;
-  const landRoot = document.getElementById("admin-root");
-  landRoot.hidden = false;
-  landRoot.innerHTML = `
-    <div style="min-height: 76vh; display: flex; align-items: center; justify-content: center;">
-      <div class="panel" style="width: 100%; text-align: center; padding: 28px 20px;">
-        <h1 style="margin: 0 0 8px;">Адвент</h1>
-        <p style="margin: 0 0 22px; font-size: 15px; line-height: 1.45; color: var(--tg-hint);">
-          Создай приватный адвент с таймером,<br/>фото-подарками и игрой ДОДЕП.
-        </p>
-        <div class="actions">
-          <a class="btn btn-dodep" href="${cleanBase}?view=admin">Создать свой адвент</a>
-          <a class="btn btn-ghost" href="https://t.me/${BOT_USERNAME}" target="_blank" rel="noopener">Открыть в @${BOT_USERNAME}</a>
+  (async () => {
+    const tgUser = await tryTelegramAutoAuth();
+    if (tgUser) {
+      window.location.replace(`${cleanBase}?view=admin`);
+      return;
+    }
+    try {
+      const r = await apiFetch("/api/me");
+      if (r.ok) {
+        const d = await r.json();
+        if (d.user) {
+          window.location.replace(`${cleanBase}?view=admin`);
+          return;
+        }
+      }
+    } catch {}
+
+    document.getElementById("advent-root").hidden = true;
+    const landRoot = document.getElementById("admin-root");
+    landRoot.hidden = false;
+    landRoot.innerHTML = `
+      <div style="min-height: 76vh; display: flex; align-items: center; justify-content: center;">
+        <div class="panel" style="width: 100%; text-align: center; padding: 28px 20px;">
+          <h1 style="margin: 0 0 8px;">Адвент</h1>
+          <p style="margin: 0 0 22px; font-size: 15px; line-height: 1.45; color: var(--tg-hint);">
+            Создай приватный адвент с таймером,<br/>фото-подарками и игрой ДОДЕП.
+          </p>
+          <div class="actions">
+            <a class="btn btn-dodep" href="${cleanBase}?view=admin">Создать свой адвент</a>
+            <a class="btn btn-ghost" href="https://t.me/${BOT_USERNAME}" target="_blank" rel="noopener">Открыть в @${BOT_USERNAME}</a>
+          </div>
         </div>
       </div>
-    </div>
-  `;
+    `;
+  })();
 })();
