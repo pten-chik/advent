@@ -206,7 +206,7 @@
               <div>
                 <div style="font-family:'Fredoka',sans-serif; font-size:19px; font-weight:700;">${esc(a.title)}</div>
                 <div style="font-size:12px; color:var(--muted); margin-top:4px;">
-                  Получено: <b>${a.won}</b> · Додеп вин: <b>${a.bonus_won}</b> · Сгорело: <b>${a.burned}</b>
+                  Получено: <b>${a.won}</b> · Бонусов: <b>${a.bonus_won}</b> · Сгорело: <b>${a.burned}</b>
                   ${a.demo_mode ? " · <b>ТЕСТ</b>" : ""}
                 </div>
               </div>
@@ -292,7 +292,7 @@
             <input id="s-title" class="input" value="${esc(adv.title)}" />
             <label class="lbl">Описание</label>
             <textarea id="s-sub" class="textarea">${esc(adv.subtitle)}</textarea>
-            <label class="lbl">Попыток на ДОДЕП</label>
+            <label class="lbl">Попыток на бонусный вопрос</label>
             <input id="s-att" type="number" min="1" max="5" class="input" value="${adv.max_attempts}" />
             <label class="toggle-row">
               <input id="s-demo" type="checkbox" ${adv.demo_mode ? "checked" : ""} />
@@ -370,7 +370,7 @@
 
             <label class="toggle-row">
               <input id="e-has-bonus" type="checkbox" ${hasBonus ? "checked" : ""} />
-              Добавить ДОДЕП (бонус за вопрос)
+              Добавить бонусный подарок (за вопрос)
             </label>
 
             <div id="e-bonus-box" ${hasBonus ? "" : "hidden"}>
@@ -471,7 +471,7 @@
             const qVal = document.getElementById("e-bq").value.trim();
             const ansArr = document.getElementById("e-ba").value.split(",").map((s) => s.trim()).filter(Boolean);
             if (!qVal || !ansArr.length) {
-              showToast("Для ДОДЕП укажи вопрос и хотя бы один ответ");
+              showToast("Для бонуса укажи вопрос и хотя бы один ответ");
               return;
             }
             c.bonus_question = qVal;
@@ -712,13 +712,13 @@
         modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
           ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           <div class="actions">
-            <button class="btn btn-dodep" id="b-risk">ДОДЕП</button>
+            <button class="btn btn-dodep" id="b-risk">Попробовать бонус</button>
             <button class="btn btn-gold" id="b-claim">Забрать безопасно</button>
           </div>`;
         document.getElementById("b-risk").onclick = () => { c.status = "risking"; renderSandboxGrid(normPrev); renderSandboxModal(c, "", normPrev); };
         document.getElementById("b-claim").onclick = () => { c.status = "claimed"; renderSandboxGrid(normPrev); renderSandboxModal(c, "", normPrev); };
       } else if (c.status === "risking") {
-        modalBody.innerHTML = `${eyebrowHtml(c.label, "ДОДЕП")}${livesHtml(c.attempts_used, max)}
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Бонус")}${livesHtml(c.attempts_used, max)}
           <div class="question">${esc(c.bonus_meta.question)}</div>${c.bonus_meta.hint ? `<div class="hint">${esc(c.bonus_meta.hint)}</div>` : ""}
           <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
           <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
@@ -748,7 +748,7 @@
         modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
           ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           <div class="actions">
-            ${hasB ? `<button class="btn btn-dodep" id="b-risk">ДОДЕП</button>` : ""}
+            ${hasB ? `<button class="btn btn-dodep" id="b-risk">Попробовать бонус</button>` : ""}
             <button class="btn ${hasB ? "btn-gold" : "btn-ghost"}" id="b-claim">${hasB ? "Забрать безопасно" : "Закрыть"}</button>
           </div>`;
         const bRisk = document.getElementById("b-risk");
@@ -759,7 +759,7 @@
           if (hasB) renderRemoteModal(c); else closeModal();
         };
       } else if (c.status === "risking") {
-        modalBody.innerHTML = `${eyebrowHtml(c.label, "ДОДЕП")}${livesHtml(c.attempts_used, max)}
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Бонус")}${livesHtml(c.attempts_used, max)}
           <div class="question">${esc(c.bonus_meta.question)}</div>${c.bonus_meta.hint ? `<div class="hint">${esc(c.bonus_meta.hint)}</div>` : ""}
           <input id="ans" class="answer-input" placeholder="Введи ответ..." autocomplete="off" />
           <div class="feedback">${esc(fb)}</div><div class="actions"><button class="btn btn-dodep" id="b-sub">Проверить ответ</button></div>`;
@@ -783,7 +783,7 @@
       } else if (c.status === "bonus_won") {
         const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
         const bUrl = c.bonus_gift && c.bonus_gift.photo ? `${API_BASE}${c.bonus_gift.photo}` : "";
-        modalBody.innerHTML = `${eyebrowHtml(c.label, "Джекпот")}<h2>Ты угадала</h2><p>Оба подарка твои.</p>
+        modalBody.innerHTML = `${eyebrowHtml(c.label, "Бонус открыт")}<h2>Ты угадала</h2><p>Оба подарка твои.</p>
           ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           ${giftCardHtml(c.bonus_gift.title, c.bonus_gift.description, bUrl)}
           <div class="actions"><button class="btn btn-ghost" id="b-ok">Закрыть</button></div>`;
@@ -888,7 +888,7 @@
         <div class="panel" style="width: 100%; text-align: center; padding: 28px 20px;">
           <h1 style="margin: 0 0 8px;">Адвент</h1>
           <p style="margin: 0 0 22px; font-size: 15px; line-height: 1.45; color: var(--tg-hint);">
-            Создай приватный адвент с таймером,<br/>фото-подарками и игрой ДОДЕП.
+            Создай приватный адвент с таймером,<br/>фото-подарками и бонусными вопросами.
           </p>
           <div class="actions">
             <a class="btn btn-dodep" href="${cleanBase}?view=admin">Создать свой адвент</a>
