@@ -280,7 +280,7 @@
 
       const modalBackdrop = document.getElementById("modal-backdrop");
       const modalBody = document.getElementById("modal-body");
-      const closeModal = () => { modalBackdrop.hidden = true; };
+      const closeModal = () => { const m = document.getElementById("modal"); if (m) m.classList.remove("shake"); modalBackdrop.hidden = true; };
       document.getElementById("modal-close").onclick = closeModal;
       modalBackdrop.onclick = (e) => { if (e.target === modalBackdrop) closeModal(); };
 
@@ -628,7 +628,7 @@
   const modalBackdrop = document.getElementById("modal-backdrop");
   const modalEl = document.getElementById("modal");
   const modalBody = document.getElementById("modal-body");
-  const closeModal = () => { modalBackdrop.hidden = true; };
+  const closeModal = () => { const m = document.getElementById("modal"); if (m) m.classList.remove("shake"); modalBackdrop.hidden = true; };
   document.getElementById("modal-close").onclick = closeModal;
   modalBackdrop.onclick = (e) => { if (e.target === modalBackdrop) closeModal(); };
 
