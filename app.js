@@ -605,6 +605,12 @@
             }
             if (!r.ok) { showToast("Подожди секунду и нажми ещё раз"); return; }
             cellObj = await r.json();
+            // If cell has no bonus (ДОДЕП), claim it immediately so there's no redundant step
+            const hasB = !!(cellObj.has_bonus && cellObj.bonus_meta && cellObj.bonus_meta.question);
+            if (!hasB && cellObj.status === "opened") {
+              const cr = await apiFetch(`/api/advent/${slugParam}/cell/${cellObj.position}/claim`, { method: "POST" });
+              if (cr.ok) cellObj = await cr.json();
+            }
             updCell(cellObj);
             renderRemoteGrid();
           }
@@ -625,18 +631,20 @@
       const max = adv.max_attempts;
       if (c.status === "opened") {
         const hasB = !!(c.has_bonus && c.bonus_meta && c.bonus_meta.question);
-        const mPhoto = c.main_gift.photo ? `<img class="gift-photo" src="${API_BASE}${esc(c.main_gift.photo)}" alt="" />` : "";
+        const mUrl = c.main_gift.photo ? `${API_BASE}${c.main_gift.photo}` : "";
         modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
-          ${mPhoto}
-          <h2>${esc(c.main_gift.title)}</h2><p>${esc(c.main_gift.description)}</p>
-          ${hasB ? `<div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё один секретный подарок.<br/>Но <b>${max} ошибки</b> — и <b>сгорят оба подарка.</b></div>` : ""}
+          ${giftCardHtml(c.main_gift.title, c.main_gift.description, mUrl)}
           <div class="actions">
             ${hasB ? `<button class="btn btn-dodep" id="b-risk">ДОДЕП</button>` : ""}
-            <button class="btn btn-gold" id="b-claim">${hasB ? "Забрать безопасно" : "Забрать подарок"}</button>
+            <button class="btn ${hasB ? "btn-gold" : "btn-ghost"}" id="b-claim">${hasB ? "Забрать безопасно" : "Закрыть"}</button>
           </div>`;
         const bRisk = document.getElementById("b-risk");
         if (bRisk) bRisk.onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/risk`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); renderRemoteModal(c); };
-        document.getElementById("b-claim").onclick = async () => { const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/claim`, { method: "POST" }); c = await r.json(); updCell(c); renderRemoteGrid(); launchConfetti(60); renderRemoteModal(c); };
+        document.getElementById("b-claim").onclick = async () => {
+          const r = await apiFetch(`/api/advent/${slugParam}/cell/${c.position}/claim`, { method: "POST" });
+          c = await r.json(); updCell(c); renderRemoteGrid();
+          if (hasB) renderRemoteModal(c); else closeModal();
+        };
       } else if (c.status === "risking") {
         modalBody.innerHTML = `${eyebrowHtml(c.label, "ДОДЕП")}${livesHtml(c.attempts_used, max)}
           <div class="question">${esc(c.bonus_meta.question)}</div>${c.bonus_meta.hint ? `<div class="hint">${esc(c.bonus_meta.hint)}</div>` : ""}
@@ -753,7 +761,6 @@
     if (cs.status === "opened") {
       modalBody.innerHTML = `${eyebrowHtml(c.label, "Открыто")}
         <h2>${esc(c.mainGift.title)}</h2><p>${esc(c.mainGift.description)}</p>
-        <div class="risk-card"><b>Хочешь доп. подарок? Жми ДОДЕП.</b><br/>Угадаешь ответ — заберёшь ещё и <b>«${esc(c.bonus.gift.title)}»</b>.<br/>Но <b>${MAX_ATTEMPTS} ошибки</b> — и <b>сгорят оба подарка.</b></div>
         <div class="actions"><button class="btn btn-dodep" id="b-risk">ДОДЕП</button><button class="btn btn-gold" id="b-claim">Забрать безопасно</button></div>`;
       document.getElementById("b-risk").onclick = () => { cs.status = "risking"; saveState(); renderLocalGrid(); renderLocalModal(c); };
       document.getElementById("b-claim").onclick = () => { cs.status = "claimed"; saveState(); renderLocalGrid(); launchConfetti(60); renderLocalModal(c); };
