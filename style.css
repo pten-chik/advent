@@ -250,6 +250,16 @@ h1 {
 
 .textarea { resize: vertical; min-height: 64px; }
 
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
 label.lbl {
   display: block;
   font-size: 11.5px;
@@ -322,6 +332,7 @@ label.lbl {
   max-width: 400px;
   max-height: 88vh;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 16px;
   border-radius: var(--radius-sheet);
   background: var(--tg-card);
