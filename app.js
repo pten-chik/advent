@@ -315,7 +315,18 @@
           if (!silent) showToast("Сохранено");
           return true;
         }
-        showToast("Ошибка сохранения");
+        let errMsg = `Ошибка сохранения (${sr.status})`;
+        try {
+          const ed = await sr.json();
+          if (Array.isArray(ed.detail) && ed.detail.length) {
+            const first = ed.detail[0];
+            const field = Array.isArray(first.loc) ? first.loc.slice(1).join(".") : "";
+            errMsg = `${sr.status}: ${field ? field + " — " : ""}${first.msg || "неверные данные"}`;
+          } else if (typeof ed.detail === "string" && ed.detail) {
+            errMsg = `${sr.status}: ${ed.detail}`;
+          }
+        } catch (_) {}
+        showToast(errMsg);
         return false;
       }
 
